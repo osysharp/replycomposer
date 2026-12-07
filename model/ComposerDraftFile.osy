@@ -1,0 +1,11 @@
+namespace Osysharp.ReplyComposer;
+
+/// A file going with a draft — the writer's own, not sent yet.
+public entity ComposerDraftFile {
+  [Required] ComposerDraft Draft;
+  Guid File;
+  [MaxLength(255)] string Name = "";
+  long Size;
+  bool Picture;
+  security { allow read, create, delete when ComposesReplies where Draft.Author == user || Draft.Author == null; }
+}

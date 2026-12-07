@@ -1,0 +1,13 @@
+namespace Osysharp.ReplyComposer;
+
+/// A picker with nothing to show — and, when there is somewhere to make some, the way there.
+[Composable]
+internal component PickerEmpty(string title, string body, string href) {
+  render {
+    Stack(gap: 1, px: 2, py: 3) {
+      Text(title, fontSize: FontSize.Label, fontWeight: FontWeight.Medium);
+      if (body != "") { Text(body, fontSize: FontSize.Caption, color: Colors.TextMuted); }
+      if (href != "") { Link(href: href, color: Colors.Primary, fontSize: FontSize.Caption) { Text("Open settings"); } }
+    }
+  }
+}

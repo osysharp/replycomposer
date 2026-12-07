@@ -8,11 +8,11 @@ using ComposerKitTests;
 /// The replies and the macro a building desk keeps.
 void Library() {
   runas (Ada) {
-    SaveSavedReply(null, "", "Radiator — fitter booked",
+    SavedReply.Save(null, "", "Radiator — fitter booked",
       "Hi {{tenant.first_name}},\n\nA fitter will come to flat {{request.unit}} tomorrow between **8 and 10**. Before then:\n\n- clear the space under the window\n- leave the heating on\n\nThanks,", "Heating", true);
-    SaveSavedReply(null, "", "Lift — engineer called", "Hi {{tenant.first_name}},\n\nThe lift engineer is on the way.", "Lift", true);
-    SaveSavedReply(null, "", "Keys — collect at reception", "Your new keys are at reception from 9.", "Keys", true);
-    SaveMacro(null, "", "Fixed — mark it done", "Heating",
+    SavedReply.Save(null, "", "Lift — engineer called", "Hi {{tenant.first_name}},\n\nThe lift engineer is on the way.", "Lift", true);
+    SavedReply.Save(null, "", "Keys — collect at reception", "Your new keys are at reception from 9.", "Keys", true);
+    Macro.Save(null, "", "Fixed — mark it done", "Heating",
       "Hi {{tenant.first_name}}, that is fixed now — tell us if it comes back.", false, true,
       [new StagedStep { Action = "ComposerKitTests.LabelRequest", Parameter = "label", Choice = "heating" }, new StagedStep { Action = "ComposerKitTests.SetRequestStatus", Parameter = "status", Choice = "Done" }]);
   }

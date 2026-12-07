@@ -1,0 +1,7 @@
+namespace Osysharp.ReplyComposer;
+
+using Osysharp.Ui;
+
+/// The macros, as a settings page.
+[Route("/settings/macros")] [Layout(SettingsFrame)] [Authorize(ComposesReplies)] [Render(CSR)] [Title("Macros")]
+public component ComposerMacroSettings() { render { MacroSettings(); } }

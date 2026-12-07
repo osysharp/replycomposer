@@ -1,0 +1,7 @@
+namespace Osysharp.ReplyComposer;
+
+// THE CONTRACT — what the app says once, and everything the kit learns about a record from it.
+
+/// Who writes with a composer: reads the team's saved replies and macros, keeps their own, and keeps their drafts.
+/// `policy ComposesReplies => IsAgent;`
+policy ComposesReplies;

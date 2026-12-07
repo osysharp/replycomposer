@@ -1,0 +1,31 @@
+namespace Osysharp.ReplyComposer;
+
+/// One step of a macro: one of the app's `[Action]`s, and the value it was set to.
+public entity MacroStep {
+  [Required] Macro Macro;
+  int Position = 0;
+  /// The action's name (`ActionInfo.Name`).
+  [Required, MaxLength(200)] string Action;
+  /// The parameter the value is for — "" for an action that takes nothing but the record.
+  [MaxLength(80)] string Parameter = "";
+  [MaxLength(200)] string Choice = "";
+  /// Every value a step set up in a form gives its action — a date, a number, a list — as `[[parameter, value], …]`;
+  /// "" for a step picked from a menu, whose one value is `Choice`.
+  [MaxLength(4000)] string Values = "";
+  /// "Set status: Pending" — as it read when chosen, so a step whose choice has gone can still say what it was.
+  [MaxLength(200)] string Label = "";
+  security {
+    allow read when ComposesReplies where Macro.Owner == null || Macro.Owner == user;
+    allow create, update, delete when ComposesReplies where Macro.Owner == user;
+    allow create, update, delete when ComposesReplies && ManagesSavedReplies;
+  }
+
+  /// A macro's steps as the editor holds them.
+  /// A door: the kit's own pages call it from the browser.
+  [SuppressWarning("cost-unbounded-read")]   // one macro's steps
+  [Server] [Authorize(ComposesReplies)]
+  public static List<StagedStep> Staged(Guid macroId) {
+    return MacroStep.Where(x => x.Macro.Id == macroId).OrderBy(x => x.Position).ToList()
+      .Select(s => new StagedStep { Action = s.Action, Parameter = s.Parameter, Choice = s.Choice, Values = s.Values, Label = s.Label }).ToList();
+  }
+}

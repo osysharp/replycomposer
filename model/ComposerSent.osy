@@ -1,0 +1,13 @@
+namespace Osysharp.ReplyComposer;
+
+// SENDING — the one way a composer's words leave it. In order: checked (length, placeholders nobody filled), signed
+// (a reply the writer kept signed — never a note), handed to the app's `ComposerTarget.Send`, then the staged macro
+// steps run, then the draft is deleted. A refusal anywhere before the app sent leaves the draft exactly as it was.
+
+/// What a send did, for the writer.
+public class ComposerSent {
+  /// "Sent." — or the app's own sentence, then what each step did.
+  public string Said = "";
+  /// A step that did not run AFTER the message went (the message is sent; this is what still needs doing by hand).
+  public string StepProblem = "";
+}

@@ -1,0 +1,8 @@
+namespace Osysharp.ReplyComposer;
+
+/// One parameter of a step being set up in a form: what it is, what it offers, and what has been given so far.
+public class MacroParamDraft {
+  public ActionParameter Parameter;
+  public List<ActionChoice> Choices = [];
+  public string Value = "";
+}

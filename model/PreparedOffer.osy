@@ -1,0 +1,10 @@
+namespace Osysharp.ReplyComposer;
+
+/// A draft somebody prepared for whoever writes next.
+public class PreparedOffer {
+  public Guid Id;
+  public string By = "";
+  public string Text = "";
+  public bool Note;
+  public DateTime At;
+}

@@ -1,0 +1,15 @@
+namespace Osysharp.ReplyComposer;
+
+/// A macro step staged on a draft — runs with its send.
+public entity ComposerDraftStep {
+  [Required] ComposerDraft Draft;
+  int Position = 0;
+  /// The app's `[Action]` it runs, the parameter it chose a value for, and that value.
+  [MaxLength(200)] string Action = "";
+  [MaxLength(80)] string Parameter = "";
+  [MaxLength(200)] string Choice = "";
+  /// A form step's values (`StagedStep.Values`) — "" for a menu step.
+  [MaxLength(4000)] string Values = "";
+  [MaxLength(200)] string Label = "";
+  security { allow read, create, delete when ComposesReplies where Draft.Author == user || Draft.Author == null; }
+}

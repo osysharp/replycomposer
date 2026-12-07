@@ -4,7 +4,7 @@
 // The kit never knows WHAT is being answered — a ticket, a case, an order, a lead. A composer is pointed at a record by
 // its id (`Composer(item: t.Id)`), and the app says, once, what sending means for that kind of record:
 //     app.Composer = new ComposerSetup { Targets = [new DeskReplies()] };
-//     public class DeskReplies : ComposerTarget { public override string Send(ComposerSend s) { … } }
+//     public class DeskReplies : ComposerTarget { public override string Send(ComposerTarget.OutgoingReply s) { … } }
 // Everything the kit knows about the record it learns from that class: the placeholders a reply may use (each a class
 // that fills itself from the record), the record a macro's steps act on (`Record` — its steps are the app's `[Action]`s on it), the "send and set"
 // choices, the writer's signature, and how a file is kept.
@@ -18,17 +18,18 @@
 //
 // ⚑ A DRAFT IS THE WRITER'S OWN. Saved as they write (every two seconds while it changes), per record and per author,
 //   with its files and its staged macro steps; nobody else reads it — the rules, not the page, see to that. A draft
-//   PREPARED by someone else (an assistant, a colleague handing over — `PrepareDraft`) waits on the record and is
+//   PREPARED by someone else (an assistant, a colleague handing over — `ComposerDraft.PrepareDraft`) waits on the record and is
 //   offered to the writer, never sent by itself.
 //
 // ⚑ THE APP SAYS TWO THINGS:
 //     policy ComposesReplies => IsAgent;        // who writes here: reads the team's replies and macros, keeps drafts
 //     policy ManagesSavedReplies => IsAdmin;    // who writes the TEAM's replies and macros (anyone may keep their own)
 package Osysharp.ReplyComposer {
-  version "0.9.0";
-  minPlatform "0.22.0";
+  version "1.0.0";
+  minPlatform "0.28.1";
   summary     "where a person writes a reply to any record — saved replies with typed placeholders filled from the record (an unknown key refused when saved, an unfillable one refused at send), macros that stage the app's own verbs and run them with the send, markdown formatting with a bar and keys that act on the selection, drafts saved per record and per author that survive a reload (and a seam for a draft prepared by someone else), the writer's signature, files pasted, dropped or picked, and 'send and set…' as the app's choice.";
   model "model/**/*.osy";
+  layout "Osysharp.ReplyComposer" members;
   // The personal data its own fields hold (`[Classification(Personal.X)]`): an app maps a level onto its own
   // classification, or leaves it to each row's own security.
   personal Content;

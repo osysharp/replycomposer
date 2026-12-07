@@ -1,0 +1,9 @@
+namespace Osysharp.ReplyComposer;
+
+/// A mention being typed: where its `@` is, and what follows it up to the caret.
+public class MentionTyping {
+  public bool Active;
+  public int At;
+  /// "ine" — what the writer typed after the `@` so far.
+  public string Query = "";
+}

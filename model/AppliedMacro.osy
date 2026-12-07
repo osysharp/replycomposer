@@ -1,0 +1,13 @@
+namespace Osysharp.ReplyComposer;
+
+/// What applying a macro puts in the composer.
+public class AppliedMacro {
+  public string Title = "";
+  public string Text = "";
+  public bool Note;
+  public List<StagedStep> Steps = [];
+  /// The placeholders the record could not fill — left in the text.
+  public List<ReplyPlaceholder.Info> Unfilled = [];
+  /// A sentence per step that cannot run as written (its action or its choice has gone). Those steps are not staged.
+  public List<string> Problems = [];
+}

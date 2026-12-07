@@ -1,0 +1,35 @@
+namespace Osysharp.ReplyComposer;
+
+using Osysharp.Identity;
+
+/// A saved reply or macro was used — one row per use, written by the writer, so a shared reply is never written to by
+/// everyone who sends it. What "used 12×" counts.
+public entity ComposerUse {
+  /// The `SavedReply` or `Macro` used.
+  Guid What;
+  bool Macro;
+  [Required] Principal By;
+  DateTime At;
+  security {
+    allow read when ComposesReplies;
+    allow create when ComposesReplies where By == user;
+  }
+
+  /// One reply's (or macro's) count of uses, from the grouped read.
+  public class Tally {
+    public Guid What;
+    public int Count;
+  }
+
+  /// How often each saved reply or macro of `kind` has been used — one grouped read, for the settings lists. The database
+  /// counts: a row per id, however many times each has been used.
+  public static Dictionary<Guid, int> Counts(List<Guid> ids) {
+    var counts = new Dictionary<Guid, int>();
+    if (ids.Count == 0) { return counts; }
+    foreach (var u in ComposerUse.Where(x => ids.Contains(x.What)).GroupBy(x => new() { What = x.What })
+        .Select(g => new Tally { What = g.Key.What, Count = g.Count() }).ToList()) {
+      counts[u.What] = u.Count;
+    }
+    return counts;
+  }
+}

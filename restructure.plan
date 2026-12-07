@@ -1,0 +1,418 @@
+# restructure.plan — Osysharp.ReplyComposer
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 99 declarations: 60 given a home (1 as instance members, 0 beside their type), 1 tied, 0 with no home, 38 stay.
+# names: 24 renamed, 0 need a name, 36 keep theirs.
+
+## dependents — 1 project uses the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/harbour      app
+
+## docs — 2 pages read, 4 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+../../Docs/reference/ui/composer-kit.md
+README.md
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/composer-kit.md:48
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/composer-kit.md:50
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/composer-kit.md:55
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/composer-kit.md:70
+# left untouched, does not parse as Osy#: README.md:7
+# left untouched, does not parse as Osy#: README.md:14
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:11: ActionsFor
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:15: ApplyMacro
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:161: InsertSavedReply
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:162: InsertSavedReply
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:164: SaveSavedReply
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:167: KeepPrivately
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:168: KeepPrivately
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:169: SizeOf
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:16: ApplyMacro
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:173: Linked
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:174: Linked
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:18: SaveMacro
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:301: PrepareDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:302: PrepareDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:303: DraftKeeps
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:306: PrepareDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:309: PrepareDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:323: RunSteps
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:324: RunSteps
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:329: SaveDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:330: SaveDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:331: DraftKeeps
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:335: SaveMacro
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:336: SaveMacro
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:340: SaveMacro
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:343: SaveMacro
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:347: SaveMacro
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:351: SaveSavedReply
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:352: SaveSavedReply
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:355: SaveSavedReply
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:444: SendFromComposer
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:445: SendFromComposer
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:449: SendFromComposer
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:453: SendFromComposer
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:456: SendFromComposer
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:459: SendFromComposer
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:462: SendFromComposer
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:465: SendFromComposer
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:468: SendFromComposer
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:472: TakePreparedDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:473: TakePreparedDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:477: TargetFor
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:478: TargetFor
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:7: ActionsFor
+# ../../Apps/harbour/locales/ar.Osysharp.Composer.osy:8: ActionsFor
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:262: KeepPrivately
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:349: SizeOf
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:354: SizeOf
+# ../../Apps/harbour/locales/ar.osy:561: MentionChoice
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:11: ActionsFor
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:15: ApplyMacro
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:161: InsertSavedReply
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:162: InsertSavedReply
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:164: SaveSavedReply
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:167: KeepPrivately
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:168: KeepPrivately
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:169: SizeOf
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:16: ApplyMacro
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:173: Linked
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:174: Linked
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:18: SaveMacro
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:301: PrepareDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:302: PrepareDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:303: DraftKeeps
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:306: PrepareDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:309: PrepareDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:323: RunSteps
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:324: RunSteps
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:329: SaveDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:330: SaveDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:331: DraftKeeps
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:335: SaveMacro
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:336: SaveMacro
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:340: SaveMacro
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:343: SaveMacro
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:347: SaveMacro
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:351: SaveSavedReply
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:352: SaveSavedReply
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:355: SaveSavedReply
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:444: SendFromComposer
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:445: SendFromComposer
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:449: SendFromComposer
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:453: SendFromComposer
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:456: SendFromComposer
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:459: SendFromComposer
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:462: SendFromComposer
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:465: SendFromComposer
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:468: SendFromComposer
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:472: TakePreparedDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:473: TakePreparedDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:477: TargetFor
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:478: TargetFor
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:7: ActionsFor
+# ../../Apps/harbour/locales/sv.Osysharp.Composer.osy:8: ActionsFor
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:262: KeepPrivately
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:349: SizeOf
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:354: SizeOf
+# ../../Apps/harbour/locales/sv.osy:561: MentionChoice
+# ../../Apps/harbour/tests/sample-desk.test.osy:284: Fill
+# ../../Apps/harbour/tests/workspace.test.osy:64: Fill
+# ../../Docs/reference/ui/composer-kit.md:14: ActionsFor
+# ../../Docs/reference/ui/composer-kit.md:14: ComposerSend
+# ../../Docs/reference/ui/composer-kit.md:14: MacroAction
+# ../../Docs/reference/ui/composer-kit.md:16: PrepareDraft
+# ../../Docs/reference/ui/composer-kit.md:16: TakePreparedDraft
+# ../../Docs/reference/ui/composer-kit.md:19: ComposerSend
+# ../../Docs/reference/ui/composer-kit.md:19: MentionChoice
+# ../../Docs/reference/ui/composer-kit.md:20: MentionAt
+# ../../Docs/reference/ui/composer-kit.md:20: Names
+# ../../Docs/reference/ui/composer-kit.md:20: PickMention
+# model/Format.osy:19: Wrap
+# package.osy:7: ComposerSend
+
+## homes — name, kind, home, as; why; how many references name it
+ActionsFor                function  -> Macro               static              # returns its type · 5 references in 4 files
+ApplyMacro                function  -> Macro               static              # pinned · 5 references in 2 files
+Clamp                     function  -> TextEdit            static              # pinned · 10 references in 1 file
+CleanFileName             function  -> ComposerTarget      static              # its users · 1 reference in 1 file
+ComposerMentionable       function  -> ComposerTarget      static              # returns its type · 3 references in 2 files
+ComposerOpening           class     -> ComposerTarget      nested class        # pinned · 10 references in 3 files
+ComposerSend              class     -> ComposerTarget      nested class        # pinned · 4 references in 4 files
+ComposerWriting           function  -> ComposerTarget      static              # pinned · 1 reference in 1 file
+DeleteDraft               function  -> ComposerDraft       instance (draft)    # first parameter · 5 references in 2 files
+DiscardAfterSend          function  -> ComposerDraft       static              # names it most · 2 references in 1 file
+DiscardDraft              function  -> ComposerDraft       static              # names it most · 1 reference in 1 file
+DraftKeeps                const     -> ComposerTarget      const               # pinned · 4 references in 1 file
+Fill                      function  -> ReplyPlaceholder    static              # pinned · 16 references in 7 files
+FilledText                class     -> ReplyPlaceholder    nested class        # pinned · 3 references in 1 file
+FirstWords                function  -> SavedReply          static              # pinned · 2 references in 2 files
+FormDraftsFor             function  -> Macro               static              # pinned · 2 references in 2 files
+FormStep                  function  -> Macro               static              # pinned · 3 references in 2 files
+Insert                    function  -> TextEdit            static              # pinned · 5 references in 2 files
+InsertSavedReply          function  -> SavedReply          static              # pinned · 8 references in 2 files
+IsNumbered                function  -> TextEdit            static              # pinned · 1 reference in 1 file
+KeepComposerFile          function  -> ComposerTarget      static              # pinned · 6 references in 2 files
+KeepPrivately             function  -> ComposerTarget      static              # its users · 1 reference in 1 file
+KeepsTeamReplies          function  -> SavedReply          static              # pinned · 2 references in 1 file
+KeysIn                    function  -> ReplyPlaceholder    static              # its users · 3 references in 1 file
+LeftIn                    function  -> ComposerDraft       static              # its users · 1 reference in 1 file
+Lines                     function  -> TextEdit            static              # pinned · 6 references in 2 files
+Linked                    function  -> TextEdit            static              # pinned · 3 references in 2 files
+ListWords                 function  -> Macro               static              # pinned · 1 reference in 1 file
+MacroAction               class     -> Macro               nested class        # its users · 12 references in 2 files
+Matches                   function  -> SavedReply          static              # pinned · 6 references in 1 file
+MentionAt                 function  -> TextEdit            static              # pinned · 8 references in 2 files
+MentionChoice             class     -> ComposerTarget      nested class        # its users · 13 references in 5 files
+MentionsIn                function  -> ComposerTarget      static              # names it most · 1 reference in 1 file
+Names                     function  -> ComposerTarget      static              # its users · 6 references in 2 files
+OpenComposer              function  -> ComposerTarget      static              # pinned · 9 references in 3 files
+PickMention               function  -> TextEdit            static              # pinned · 2 references in 2 files
+PlaceholderInfo           class     -> ReplyPlaceholder    nested class        # its users · 13 references in 4 files
+PlaceholderProblem        function  -> ReplyPlaceholder    static              # pinned · 2 references in 2 files
+PlaceholdersFor           function  -> ReplyPlaceholder    static              # pinned · 2 references in 1 file
+PrepareDraft              function  -> ComposerDraft       static              # names it most · 2 references in 2 files
+RemoveMacro               function  -> Macro               static              # pinned · 1 reference in 1 file
+RemoveSavedReply          function  -> SavedReply          static              # names it most · 1 reference in 1 file
+ReplaceKey                function  -> ReplyPlaceholder    static              # its users · 1 reference in 1 file
+RunSteps                  function  -> Macro               static              # pinned · 2 references in 1 file
+SaveDraft                 function  -> ComposerDraft       static              # pinned · 9 references in 3 files
+SaveMacro                 function  -> Macro               static              # names it most · 9 references in 4 files
+SaveSavedReply            function  -> SavedReply          static              # names it most · 16 references in 5 files
+SendFromComposer          function  -> ComposerDraft       static              # pinned · 26 references in 7 files
+SignatureLines            function  -> ComposerTarget      static              # pinned · 1 reference in 1 file
+SizeOf                    function  -> ComposerTarget      static              # its users · 3 references in 2 files
+StepLabel                 function  -> Macro               static              # its users · 2 references in 2 files
+StepProblem               function  -> Macro               static              # pinned · 2 references in 1 file
+StepValues                function  -> Macro               static              # its users · 3 references in 1 file
+StepsOf                   function  -> MacroStep           static              # names it most · 1 reference in 1 file
+TakePreparedDraft         function  -> ComposerDraft       static              # names it most · 3 references in 2 files
+TargetFor                 function  -> ComposerTarget      static              # returns its type · 11 references in 4 files
+UseCount                  class     -> ComposerUse         nested class        # its users · 1 reference in 1 file
+UsesOf                    function  -> ComposerUse         static              # names it most · 4 references in 2 files
+ValuesJson                function  -> Macro               static              # pinned · 1 reference in 1 file
+Wrap                      function  -> TextEdit            static              # pinned · 7 references in 2 files
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+ComposerKeys              class     -> model/ComposerKeys.osy  # from model/Composer.osy
+ComposerDraft             entity    -> model/ComposerDraft.osy # from model/Drafts.osy
+ComposerDraftFile         entity    -> model/ComposerDraftFile.osy # from model/Drafts.osy
+ComposerDraftStep         entity    -> model/ComposerDraftStep.osy # from model/Drafts.osy
+PreparedOffer             class     -> model/PreparedOffer.osy # from model/Drafts.osy
+TextEdit                  class     -> model/TextEdit.osy      # from model/Format.osy
+MentionTyping             class     -> model/MentionTyping.osy # from model/Format.osy
+Macro                     entity    -> model/Macro.osy         # from model/Macros.osy
+MacroStep                 entity    -> model/MacroStep.osy     # from model/Macros.osy
+StagedStep                class     -> model/StagedStep.osy    # from model/Macros.osy
+MacroParamDraft           class     -> model/MacroParamDraft.osy # from model/Macros.osy
+AppliedMacro              class     -> model/AppliedMacro.osy  # from model/Macros.osy
+SavedReplyPicker          component -> model/SavedReplyPicker.osy # from model/Pickers.osy
+MacroPicker               component -> model/MacroPicker.osy   # from model/Pickers.osy
+ComposerPopover           component -> model/ComposerPopover.osy # from model/Pickers.osy
+PickerRow                 component -> model/PickerRow.osy     # from model/Pickers.osy
+PickerEmpty               component -> model/PickerEmpty.osy   # from model/Pickers.osy
+SavedReply                entity    -> model/SavedReply.osy    # from model/Replies.osy
+ComposerUse               entity    -> model/ComposerUse.osy   # from model/Replies.osy
+ComposerSent              class     -> model/ComposerSent.osy  # from model/Send.osy
+ComposerSettingsSections  class     -> model/ComposerSettingsSections.osy # from model/Settings.osy
+ComposerRepliesSettings   component -> model/ComposerRepliesSettings.osy # from model/Settings.osy
+ComposerMacroSettings     component -> model/ComposerMacroSettings.osy # from model/Settings.osy
+SavedReplySettings        component -> model/SavedReplySettings.osy # from model/Settings.osy
+ReplyBodyEditor           component -> model/ReplyBodyEditor.osy # from model/Settings.osy
+MacroSettings             component -> model/MacroSettings.osy # from model/Settings.osy
+ComposesReplies           policy    -> model/ComposesReplies.osy # from model/Setup.osy
+ManagesSavedReplies       policy    -> model/ManagesSavedReplies.osy # from model/Setup.osy
+ComposerSetup             class     -> model/ComposerSetup.osy # from model/Setup.osy
+ComposerTarget            class     -> model/ComposerTarget.osy # from model/Setup.osy
+ComposerAfter             class     -> model/ComposerAfter.osy # from model/Setup.osy
+ComposerFile              class     -> model/ComposerFile.osy  # from model/Setup.osy
+ReplyPlaceholder          class     -> model/ReplyPlaceholder.osy # from model/Setup.osy
+
+## stays
+AppliedMacro              class     # kept a type of its own: your `keep` line
+Composer                  component # a type of its own
+ComposerAfter             class     # kept a type of its own: your `keep` line
+ComposerBarButton         component # a type of its own
+ComposerDraft             entity    # a type of its own
+ComposerDraftFile         entity    # a type of its own
+ComposerDraftStep         entity    # a type of its own
+ComposerFile              class     # kept a type of its own: your `keep` line
+ComposerKeys              class     # kept a type of its own: your `keep` line
+ComposerMacroSettings     component # a type of its own
+ComposerMode              component # a type of its own
+ComposerPopover           component # a type of its own
+ComposerRepliesSettings   component # a type of its own
+ComposerSent              class     # kept a type of its own: your `keep` line
+ComposerSettingsSections  class     # a class with behaviour stays its own type
+ComposerSetup             class     # its full name is a stored key — `Osysharp.ReplyComposer.ComposerSetup.<Field>` keys the organization's policy rules and their exceptions — and no migration line renames one
+ComposerTarget            class     # a class with behaviour stays its own type
+ComposerUse               entity    # a type of its own
+ComposesReplies           policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+FormatIcon                component # a type of its own
+FormatKey                 component # a type of its own
+Macro                     entity    # a type of its own
+MacroParamDraft           class     # kept a type of its own: your `keep` line
+MacroPicker               component # a type of its own
+MacroSettings             component # a type of its own
+MacroStep                 entity    # a type of its own
+ManagesSavedReplies       policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+MentionMenu               component # a type of its own
+MentionTyping             class     # kept a type of its own: your `keep` line
+PickerEmpty               component # a type of its own
+PickerRow                 component # a type of its own
+ReplyBodyEditor           component # a type of its own
+ReplyPlaceholder          class     # a class with behaviour stays its own type
+SavedReply                entity    # a type of its own
+SavedReplyPicker          component # a type of its own
+SavedReplySettings        component # a type of its own
+StagedStep                class     # kept a type of its own: your `keep` line
+TextEdit                  class     # a class the plan gives members stays its own type
+
+## ties — nothing is guessed: each stays where it is until you pin it
+PreparedOffer             class     # tie (its users): ComposerDraft 1, ComposerTarget 1
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+Clamp
+CleanFileName
+DeleteDraft
+DiscardAfterSend
+IsNumbered
+KeepPrivately
+LeftIn
+ListWords
+ReplaceKey
+StepProblem
+StepValues
+ValuesJson
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+MentionMenu               # drawn only by Composer
+ComposerMode              # drawn only by Composer
+FormatKey                 # drawn only by Composer
+FormatIcon                # drawn only by Composer
+ComposerBarButton         # drawn only by Composer
+SavedReplyPicker          # drawn only by Composer
+MacroPicker               # drawn only by Composer
+ComposerPopover           # drawn only by MacroPicker, SavedReplyPicker
+PickerRow                 # drawn only by MacroPicker, MentionMenu, SavedReplyPicker
+PickerEmpty               # drawn only by MacroPicker, SavedReplyPicker
+ReplyBodyEditor           # drawn only by MacroSettings, SavedReplySettings
+
+## pins
+pin ApplyMacro -> Macro
+pin Clamp -> TextEdit
+pin ComposerOpening -> ComposerTarget
+pin ComposerSend -> ComposerTarget
+pin ComposerWriting -> ComposerTarget
+pin DraftKeeps -> ComposerTarget
+pin Fill -> ReplyPlaceholder
+pin FilledText -> ReplyPlaceholder
+pin FirstWords -> SavedReply
+pin FormDraftsFor -> Macro
+pin FormStep -> Macro
+pin Insert -> TextEdit
+pin InsertSavedReply -> SavedReply
+pin IsNumbered -> TextEdit
+pin KeepComposerFile -> ComposerTarget
+pin KeepsTeamReplies -> SavedReply
+pin Lines -> TextEdit
+pin Linked -> TextEdit
+pin ListWords -> Macro
+pin Matches -> SavedReply
+pin MentionAt -> TextEdit
+pin OpenComposer -> ComposerTarget
+pin PickMention -> TextEdit
+pin PlaceholderProblem -> ReplyPlaceholder
+pin PlaceholdersFor -> ReplyPlaceholder
+pin RemoveMacro -> Macro
+pin RunSteps -> Macro
+pin SaveDraft -> ComposerDraft
+pin SendFromComposer -> ComposerDraft
+pin SignatureLines -> ComposerTarget
+pin StepProblem -> Macro
+pin ValuesJson -> Macro
+pin Wrap -> TextEdit
+keep AppliedMacro
+keep ComposerAfter
+keep ComposerFile
+keep ComposerKeys
+keep ComposerSent
+keep MacroParamDraft
+keep MentionTyping
+keep StagedStep
+private CleanFileName
+private KeepPrivately
+internal ReplaceKey
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+ActionsFor                Macro.ActionsFor                     Macro.ActionsFor
+ApplyMacro                Macro.ApplyMacro                     Macro.Apply                          # needs a name: one word (candidate `Apply`); yours
+Clamp                     TextEdit.Clamp                       TextEdit.Clamp
+CleanFileName             ComposerTarget.CleanFileName         ComposerTarget.CleanFileName
+ComposerMentionable       ComposerTarget.ComposerMentionable   ComposerTarget.Mentionables          # needs a name: taken by another member (`Mentionable`); yours
+ComposerOpening           ComposerTarget.ComposerOpening       ComposerTarget.Opening               # needs a name: one word (candidate `Opening`); yours
+ComposerSend              ComposerTarget.ComposerSend          ComposerTarget.OutgoingReply         # needs a name: taken by another member (`Send`); yours
+ComposerWriting           ComposerTarget.ComposerWriting       ComposerTarget.NoteWriting           # needs a name: taken by another member (`Writing`); yours
+DeleteDraft               draft.DeleteDraft                    draft.Forget                         # yours
+DiscardAfterSend          ComposerDraft.DiscardAfterSend       ComposerDraft.DiscardAfterSend
+DiscardDraft              ComposerDraft.DiscardDraft           ComposerDraft.Discard                # yours
+DraftKeeps                ComposerTarget.DraftKeeps            ComposerTarget.DraftKeeps
+Fill                      ReplyPlaceholder.Fill                ReplyPlaceholder.Fill
+FilledText                ReplyPlaceholder.FilledText          ReplyPlaceholder.FilledText
+FirstWords                SavedReply.FirstWords                SavedReply.FirstWords
+FormDraftsFor             Macro.FormDraftsFor                  Macro.FormDraftsFor
+FormStep                  Macro.FormStep                       Macro.FormStep
+Insert                    TextEdit.Insert                      TextEdit.Insert
+InsertSavedReply          SavedReply.InsertSavedReply          SavedReply.Use                       # needs a name: a query verb of every entity (`Insert`); yours
+IsNumbered                TextEdit.IsNumbered                  TextEdit.IsNumbered
+KeepComposerFile          ComposerTarget.KeepComposerFile      ComposerTarget.KeepFile              # yours
+KeepPrivately             ComposerTarget.KeepPrivately         ComposerTarget.KeepPrivately
+KeepsTeamReplies          SavedReply.KeepsTeamReplies          SavedReply.KeepsTeamReplies
+KeysIn                    ReplyPlaceholder.KeysIn              ReplyPlaceholder.KeysIn
+LeftIn                    ComposerDraft.LeftIn                 ComposerDraft.LeftIn
+Lines                     TextEdit.Lines                       TextEdit.Lines
+Linked                    TextEdit.Linked                      TextEdit.Linked
+ListWords                 Macro.ListWords                      Macro.ListWords
+MacroAction               Macro.MacroAction                    Macro.StepAction                     # needs a name: one word (candidate `Action`); yours
+Matches                   SavedReply.Matches                   SavedReply.Matches
+MentionAt                 TextEdit.MentionAt                   TextEdit.MentionAt
+MentionChoice             ComposerTarget.MentionChoice         ComposerTarget.MentionChoice
+MentionsIn                ComposerTarget.MentionsIn            ComposerTarget.MentionsIn
+Names                     ComposerTarget.Names                 ComposerTarget.Names
+OpenComposer              ComposerTarget.OpenComposer          ComposerTarget.Open                  # yours
+PickMention               TextEdit.PickMention                 TextEdit.PickMention
+PlaceholderInfo           ReplyPlaceholder.PlaceholderInfo     ReplyPlaceholder.Info                # needs a name: one word (candidate `Info`); yours
+PlaceholderProblem        ReplyPlaceholder.PlaceholderProblem  ReplyPlaceholder.ProblemIn           # needs a name: one word (candidate `Problem`); yours
+PlaceholdersFor           ReplyPlaceholder.PlaceholdersFor     ReplyPlaceholder.ForKind             # needs a name: a lone preposition (`For`); yours
+PrepareDraft              ComposerDraft.PrepareDraft           ComposerDraft.PrepareDraft
+RemoveMacro               Macro.RemoveMacro                    Macro.Withdraw                       # needs a name: a query verb of every entity (`Remove`); yours
+RemoveSavedReply          SavedReply.RemoveSavedReply          SavedReply.Withdraw                  # needs a name: a query verb of every entity (`Remove`); yours
+ReplaceKey                ReplyPlaceholder.ReplaceKey          ReplyPlaceholder.ReplaceKey
+RunSteps                  Macro.RunSteps                       Macro.RunSteps
+SaveDraft                 ComposerDraft.SaveDraft              ComposerDraft.Save                   # yours
+SaveMacro                 Macro.SaveMacro                      Macro.Save                           # needs a name: one word (candidate `Save`); yours
+SaveSavedReply            SavedReply.SaveSavedReply            SavedReply.Save                      # needs a name: one word (candidate `Save`); yours
+SendFromComposer          ComposerDraft.SendFromComposer       ComposerDraft.Send                   # yours
+SignatureLines            ComposerTarget.SignatureLines        ComposerTarget.SignatureLines
+SizeOf                    ComposerTarget.SizeOf                ComposerTarget.SizeOf
+StepLabel                 Macro.StepLabel                      Macro.StepLabel
+StepProblem               Macro.StepProblem                    Macro.StepProblem
+StepValues                Macro.StepValues                     Macro.StepValues
+StepsOf                   MacroStep.StepsOf                    MacroStep.Staged                     # needs a name: a lone preposition (`Of`); yours
+TakePreparedDraft         ComposerDraft.TakePreparedDraft      ComposerDraft.TakePreparedDraft
+TargetFor                 ComposerTarget.TargetFor             ComposerTarget.ForKind               # needs a name: a lone preposition (`For`); yours
+UseCount                  ComposerUse.UseCount                 ComposerUse.Tally                    # needs a name: the name of one of its own members (`Count`): a member may not be named as the type it is in; yours
+UsesOf                    ComposerUse.UsesOf                   ComposerUse.Counts                   # needs a name: a lone preposition (`Of`); yours
+ValuesJson                Macro.ValuesJson                     Macro.ValuesJson
+Wrap                      TextEdit.Wrap                        TextEdit.Wrap

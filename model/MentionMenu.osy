@@ -1,0 +1,48 @@
+namespace Osysharp.ReplyComposer;
+
+using Osysharp.Ui;
+using Osysharp.Storage;
+
+/// The people a note may name, matching what was typed after its `@` — floated over the box. Somebody who may not be
+/// named on this record is shown with why, and cannot be picked; a note that names them anyway is refused with the
+/// same words.
+[Composable]
+internal component MentionMenu(List<ComposerTarget.MentionChoice> people, MentionTyping typing, Action<ComposerTarget.MentionChoice> onPick) {
+  live var q = typing.Query.ToLower().Trim();
+  live var matches = people.Where(p => q == "" || p.Name.ToLower().Contains(q)).Take(6).ToList();
+  // A name written out whole, and a space after it: the mention is made, and the menu goes.
+  live var made = typing.Query.EndsWith(" ") && people.Any(p => p.Name.ToLower() == q);
+  render {
+    if (typing.Active && !made && matches.Count > 0) {
+      // Not a dialog: the writer is still typing in the box under it, and the keyboard stays there.
+      Stack(gap: 0, position: Position.Absolute, bottom: "100%", left: "0", mb: 2, z: ZIndex.Popover, p: 2,
+            w: "min(360px, calc(100vw - 32px))", bg: Colors.Elevated, color: Colors.OnSurface, rounded: Radius.Lg,
+            shadow: Shadow.Floating, transformOrigin: "bottom left", animation: KitMenuGrow, label: "Mention someone") {
+        Text("Mention someone — they are told, and the note is theirs to read", fontSize: FontSize.Caption,
+             color: Colors.TextMuted, px: 2, pb: 1);
+        Stack(gap: 0, role: UiRole.List, label: "People to mention") {
+          foreach (var p in matches) {
+            if (p.Refusal == "") {
+              PickerRow(p.Name, p.Hint, "", () => onPick(p));
+            } else {
+              // Somebody who may not be named here is a DISABLED row, not a warning: dimmed, not pressable, and said to be
+              // unavailable (a disabled control whose role is a list item carries `aria-disabled`) — with the reason
+              // under the name, in the row's own muted ink, so it reads as why the row is off rather than as an alert.
+              Pressable(disabled: true, role: UiRole.ListItem, label: p.Name, w: "100%", px: 2, py: 2,
+                        rounded: Radius.Md, textAlign: TextAlign.Left) {
+                Stack(gap: 0, minW: "0", w: "100%") {
+                  Row(gap: 2, align: Align.Baseline, minW: "0") {
+                    Text(p.Name, fontSize: FontSize.Label, fontWeight: FontWeight.Medium, color: Colors.TextMuted);
+                    Spacer();
+                    Text(p.Hint, fontSize: FontSize.Caption, color: Colors.TextMuted, whiteSpace: WhiteSpace.Nowrap);
+                  }
+                  Text(p.Refusal, fontSize: FontSize.Caption, color: Colors.TextMuted);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

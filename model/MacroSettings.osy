@@ -1,0 +1,187 @@
+namespace Osysharp.ReplyComposer;
+
+using Osysharp.Ui;
+
+/// Macros — the team's and the reader's own — for record kind `kind`: a reply and the steps that go with it.
+[Composable]
+public component MacroSettings(string kind = "") {
+  live var macros = Macro.Where(m => m.Kind == kind).Include(m => m.Owner).OrderBy(m => m.Category).ThenBy(m => m.Title).Take(500).ToList();
+  live var allSteps = MacroStep.Where(s => s.Macro.Kind == kind).OrderBy(s => s.Position).ToList();
+  List<ReplyPlaceholder.Info> placeholders = [];
+  List<Macro.StepAction> actions = [];
+  bool editing = false;
+  bool picking = false;
+  string adding = "";        // "" closed · "action" choosing an action · otherwise the action whose choice is being chosen
+  // A step set up in a form — an action that takes a date, a number, a list or several values.
+  Macro.StepAction? forming = null;
+  MacroParamDraft[] formDrafts = [];
+  Guid? editingId = null;
+  string title = "";
+  string body = "";
+  string category = "";
+  bool asNote = false;
+  bool shared = false;
+  List<StagedStep> steps = [];
+  int from = 0;
+  int until = 0;
+  string problem = "";
+  string notice = "";
+
+  bool manager = false;
+
+  on mount {
+    placeholders = ReplyPlaceholder.ForKind(kind);
+    actions = Macro.ActionsFor(kind);
+    manager = SavedReply.KeepsTeamReplies();
+  }
+
+  action Add() {
+    editingId = null; title = ""; body = ""; category = ""; asNote = false; shared = manager; steps = [];
+    problem = ""; adding = ""; editing = true;
+  }
+  action Edit(Macro m) {
+    editingId = m.Id; title = m.Title; body = m.Body; category = m.Category; asNote = m.AsNote; shared = m.Owner == null;
+    steps = MacroStep.Staged(m.Id); problem = ""; adding = ""; editing = true;
+  }
+  action Close() { editing = false; picking = false; adding = ""; }
+  action Pick() { picking = !picking; }
+  action Put(string key) {
+    picking = false;
+    var a = Math.Min(from, until);
+    var b = Math.Max(from, until);
+    body = body.Substring(0, Math.Min(a, body.Length)) + "{{" + key + "}}" + body.Substring(Math.Min(b, body.Length));
+    from = a + key.Length + 4;
+    until = from;
+  }
+  action StartStep() { adding = adding == "" ? "action" : ""; }
+  action CloseStep() { adding = ""; }
+  action ChooseAction(Macro.StepAction v) {
+    if (v.Parameters.Count > 0) { adding = ""; forming = v; formDrafts = Macro.FormDraftsFor(v).ToArray(); problem = ""; }
+    else if (v.Choices.Count == 0) { AddStep(v, ""); } else { adding = v.Name; }
+  }
+  action AddFormStep() {
+    try {
+      var next = steps.ToList();
+      next.Add(Macro.FormStep(forming!, formDrafts.ToList()));
+      steps = next;
+      forming = null;
+      problem = "";
+    } catch (Exception ex) { problem = ex.Message; }
+  }
+  action CancelForm() { forming = null; problem = ""; }
+  action AddStep(Macro.StepAction v, string choice) {
+    var next = steps.ToList();
+    next.Add(new StagedStep { Action = v.Name, Parameter = v.Parameter, Choice = choice, Label = Macro.StepLabel(v, choice) });
+    steps = next;
+    adding = "";
+  }
+  action DropStep(StagedStep s) { steps = steps.Where(x => !(x.Action == s.Action && x.Choice == s.Choice && x.Values == s.Values)).ToList(); }
+  action Save() {
+    problem = "";
+    try {
+      Macro.Save(editingId, kind, title, category, body, asNote, shared, steps);
+      notice = "“" + title.Trim() + "” saved.";
+      editing = false;
+    } catch (Exception ex) { problem = ex.Message; }
+  }
+  action Remove() {
+    problem = "";
+    try {
+      Macro.Withdraw(editingId!.Value);
+      notice = "“" + title.Trim() + "” removed.";
+      editing = false;
+    } catch (Exception ex) { problem = ex.Message; }
+  }
+
+  string Does(Macro m) {
+    var mine = allSteps.Where(s => s.Macro.Id == m.Id).Select(s => s.Label).ToList();
+    var words = m.Body.Trim() == "" ? "" : (m.AsNote ? "Writes a note" : "Writes a reply");
+    if (mine.Count == 0) { return words; }
+    return (words != "" ? words + " · " : "") + string.Join(" · ", mine);
+  }
+
+  render {
+    SettingsPage("Macros", description: "A reply and the things that go with it, in one move — “Refund on its way” writes the reply, tags the ticket and sets it Pending. Applying one puts it in the reply box; its steps run when you send.") {
+      SettingsSection("Every macro") {
+        if (notice != "") { Text(notice, fontSize: FontSize.Caption, color: Colors.Success); }
+        Stack(gap: 0, role: (macros.Count == 0) ? UiRole.Group : UiRole.List, label: "Macros") {
+          if (macros.Count == 0) {
+            EmptyState("No macros yet", body: "Make one for the answer that always comes with a status change or a tag.");
+          }
+          foreach (var m in macros) {
+            Row(gap: 3, align: Align.Center, py: 2, borderBW: 1, border: Colors.Border, role: UiRole.ListItem, label: m.Title) {
+              Stack(gap: 0, grow: 1, minW: "0") {
+                Text(m.Title, fontWeight: FontWeight.Medium);
+                Text((m.Category != "" ? m.Category + " · " : "") + (m.Owner == null ? "the team's" : "yours"),
+                     fontSize: FontSize.Caption, color: Colors.TextMuted);
+                Text(Does(m), fontSize: FontSize.Caption, color: Colors.TextSecondary, whiteSpace: WhiteSpace.Nowrap,
+                     overflow: Overflow.Hidden, textOverflow: TextOverflow.Ellipsis, minW: "0");
+              }
+              Button("Edit", onPress: () => Edit(m), tone: Tone.Ghost, size: Size.Sm,
+                     disabled: m.Owner == null && !manager);
+            }
+          }
+        }
+        Row { Button("Add a macro", onPress: Add, tone: Tone.Ghost, size: Size.Sm); }
+      }
+    }
+    if (editing) {
+      Dialog(editingId == null ? "New macro" : title, onDismiss: Close,
+             subtitle: "Applying it writes its reply into the box; its steps run when the reply is sent.") {
+        Field("Title", value: title, placeholder: "Refund on its way");
+        Field("Category", value: category, placeholder: "Billing");
+        ReplyBodyEditor("Reply (optional)", body, from, until, placeholders, picking, Pick, Put);
+        Checkbox("Write it as an internal note", value: asNote);
+        Stack(gap: 1, label: "Steps") {
+          FieldLabel("Steps, in order");
+          if (steps.Count == 0) { Text("None — it only writes the reply.", fontSize: FontSize.Caption, color: Colors.TextMuted); }
+          foreach (var s in steps) {
+            Row(gap: 2, align: Align.Center, label: s.Label) {
+              Icon(Icons.Bolt, size: 12, color: Colors.Primary);
+              Text(s.Label, fontSize: FontSize.Label, grow: 1);
+              IconButton("Remove " + s.Label, () => DropStep(s), size: Size.Sm, tone: Tone.Ghost) { Icon(Icons.Close, size: 10); }
+            }
+          }
+          if (forming != null) {
+            Card {
+              Text(forming.Label, fontWeight: FontWeight.Medium);
+              foreach (var i in Enumerable.Range(0, formDrafts.Length)) {
+                ActionArgumentField(formDrafts[i].Parameter, formDrafts[i].Choices, formDrafts[i].Value);
+              }
+              Row(gap: 2) {
+                Button("Add the step", onPress: AddFormStep, tone: Tone.Primary, size: Size.Sm);
+                Button("Cancel", onPress: CancelForm, tone: Tone.Ghost, size: Size.Sm);
+              }
+            }
+          }
+          if (actions.Count > 0 && forming == null) {
+            Box(position: Position.Relative) {
+              Button("Add a step", onPress: StartStep, tone: Tone.Ghost, size: Size.Sm);
+              if (adding == "action") {
+                Backdrop(CloseStep);
+                Menu(from: MenuFrom.BelowStart, label: "Add a step") {
+                  foreach (var v in actions) { MenuItem(v.Label, () => ChooseAction(v)); }
+                }
+              }
+              foreach (var v in actions.Where(x => x.Name == adding)) {
+                Backdrop(CloseStep);
+                Menu(from: MenuFrom.BelowStart, label: v.Label) {
+                  foreach (var c in v.Choices) { MenuItem(c.Label, () => AddStep(v, c.Key)); }
+                }
+              }
+            }
+          }
+        }
+        if (manager) { Checkbox("The whole team's — everyone can use it", value: shared); }
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Row(gap: 2, justify: Justify.Between) {
+          if (editingId != null) { Button("Remove the macro", onPress: Remove, tone: Tone.Danger); } else { Spacer(); }
+          Row(gap: 2) {
+            Button("Cancel", onPress: Close, tone: Tone.Ghost);
+            Button("Save", onPress: Save, tone: Tone.Primary);
+          }
+        }
+      }
+    }
+  }
+}

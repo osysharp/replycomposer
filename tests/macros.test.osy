@@ -13,15 +13,15 @@ StagedStep Step(string what, string choice) {
 [Test(Building)]
 [runas(Ada)]
 void applying_a_macro_stages_its_steps_and_the_send_runs_them_in_order() {
-  var id = SaveMacro(null, "", "Heating fixed", "Heating", "Hi {{tenant.first_name}}, the radiator is fixed.", false, true,
+  var id = Macro.Save(null, "", "Heating fixed", "Heating", "Hi {{tenant.first_name}}, the radiator is fixed.", false, true,
                      [Step("label", "heating"), Step("status", "Done")]);
   var request = RequestId(101);
-  var applied = ApplyMacro(id, request);
+  var applied = Macro.Apply(id, request);
   Assert.Equal("Hi Hanna, the radiator is fixed.", applied.Text);
   Assert.Equal(["Add a label: heating", "Set status: Done"], applied.Steps.Select(s => s.Label).ToList());
   // Applying changes nothing on the record — the writer may still edit the reply or take a step off.
   Assert.Equal(RequestStatus.Open, Request.Single(r => r.Id == request).Status);
-  var sent = SendFromComposer("", request, applied.Text, false, [], "", -1, true, applied.Steps);
+  var sent = ComposerDraft.Send("", request, applied.Text, false, [], "", -1, true, applied.Steps);
   Assert.Equal("Sent. Labelled heating. Status set to Done.", sent.Said);
   var r = Request.Single(x => x.Id == request);
   Assert.Equal(RequestStatus.Done, r.Status);
@@ -31,10 +31,10 @@ void applying_a_macro_stages_its_steps_and_the_send_runs_them_in_order() {
 [Test(Building)]
 [runas(Ada)]
 void a_macro_that_only_sets_things_applies_without_a_reply() {
-  var id = SaveMacro(null, "", "Waiting on the tenant", "", "", false, true, [Step("status", "Waiting")]);
-  var applied = ApplyMacro(id, RequestId(102));
+  var id = Macro.Save(null, "", "Waiting on the tenant", "", "", false, true, [Step("status", "Waiting")]);
+  var applied = Macro.Apply(id, RequestId(102));
   Assert.Equal("", applied.Text);
-  var sent = SendFromComposer("", RequestId(102), "", false, [], "", -1, true, applied.Steps);
+  var sent = ComposerDraft.Send("", RequestId(102), "", false, [], "", -1, true, applied.Steps);
   Assert.Equal("Status set to Waiting on the tenant.", sent.Said);
   Assert.Equal(0, RequestReply.Count());
 }
@@ -42,20 +42,20 @@ void a_macro_that_only_sets_things_applies_without_a_reply() {
 [Test(Building)]
 [runas(Ada)]
 void a_step_whose_choice_has_gone_is_said_when_applied_never_skipped_silently() {
-  var id = SaveMacro(null, "", "Keys cut", "Keys", "Your new keys are at reception.", false, true, [Step("label", "keys")]);
+  var id = Macro.Save(null, "", "Keys cut", "Keys", "Your new keys are at reception.", false, true, [Step("label", "keys")]);
   // The label's step is edited behind the macro's back — as a status deleted since the macro was written would be.
   var step = MacroStep.Single(s => s.Macro.Id == id);
   step.Choice = "locksmith";
   UnitOfWork.Commit();
-  var applied = ApplyMacro(id, RequestId(101));
+  var applied = Macro.Apply(id, RequestId(101));
   Assert.Equal(0, applied.Steps.Count);
   Assert.Contains("that choice no longer exists", applied.Problems.Single());
   // A macro is refused at save when a step names something the desk does not offer.
   var refused = Assert.Throws<ValidationException>(() =>
-    SaveMacro(null, "", "Bad", "", "Words.", false, true, [Step("escalate", "")]));
+    Macro.Save(null, "", "Bad", "", "Words.", false, true, [Step("escalate", "")]));
   Assert.Contains("not an action this desk offers", refused.Message);
   // …and when it would do nothing at all.
-  Assert.Throws<ValidationException>(() => SaveMacro(null, "", "Empty", "", "", false, true, []));
+  Assert.Throws<ValidationException>(() => Macro.Save(null, "", "Empty", "", "", false, true, []));
 }
 
 [Test(Building)]
@@ -63,7 +63,7 @@ void a_step_whose_choice_has_gone_is_said_when_applied_never_skipped_silently() 
 void a_step_refused_after_the_reply_went_does_not_unsend_it_and_says_so() {
   var request = RequestId(101);
   // A step staged by a macro that has since lost its choice — the send goes, the step is reported, not run.
-  var sent = SendFromComposer("", request, "On our way.", false, [], "", -1, true, [new StagedStep {
+  var sent = ComposerDraft.Send("", request, "On our way.", false, [], "", -1, true, [new StagedStep {
     Action = "ComposerKitTests.LabelRequest", Parameter = "label", Choice = "locksmith", Label = "Add a label: locksmith" }]);
   Assert.Equal(1, RequestReply.Count());
   Assert.Contains("that choice no longer exists", sent.StepProblem);
@@ -77,24 +77,24 @@ void a_step_refused_after_the_reply_went_does_not_unsend_it_and_says_so() {
 [runas(Ada)]
 void a_macro_step_set_up_in_a_form_runs_its_date_number_and_list_with_the_send() {
   var visitName = Actions.Of(PromiseVisit).Name;
-  var visit = ActionsFor("").Single(a => a.Name == visitName);
+  var visit = Macro.ActionsFor("").Single(a => a.Name == visitName);
   Assert.Equal(3, visit.Parameters.Count);
-  var drafts = FormDraftsFor(visit);
+  var drafts = Macro.FormDraftsFor(visit);
   drafts[0].Value = "next tuesday";
   drafts[1].Value = "3";
   drafts[2].Value = "[\"ladder\", \"keys\"]";
   // A date the action cannot read is refused when the step is made — in words, naming the parameter.
-  var refused = Assert.Throws<ValidationException>(() => FormStep(visit, drafts));
+  var refused = Assert.Throws<ValidationException>(() => Macro.FormStep(visit, drafts));
   Assert.Contains("On is a date", refused.Message);
   drafts[0].Value = "2026-11-02";
-  var step = FormStep(visit, drafts);
+  var step = Macro.FormStep(visit, drafts);
   Assert.Equal("Promise a visit: 2026-11-02, 3, ladder, keys", step.Label);
 
-  var id = SaveMacro(null, "", "Visit booked", "", "We will come by.", false, true, [step]);
+  var id = Macro.Save(null, "", "Visit booked", "", "We will come by.", false, true, [step]);
   var request = RequestId(101);
-  var applied = ApplyMacro(id, request);
+  var applied = Macro.Apply(id, request);
   Assert.Equal(0, applied.Problems.Count);
-  var sent = SendFromComposer("", request, applied.Text, false, [], "", -1, true, applied.Steps);
+  var sent = ComposerDraft.Send("", request, applied.Text, false, [], "", -1, true, applied.Steps);
   Assert.Contains("Visit promised for 2026-11-02.", sent.Said);
   var r = Request.Single(x => x.Id == request);
   Assert.Equal(new DateOnly(2026, 11, 2), r.VisitOn);

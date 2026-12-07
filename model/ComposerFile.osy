@@ -1,0 +1,10 @@
+namespace Osysharp.ReplyComposer;
+
+/// A file going with the next message — kept, not yet sent.
+public class ComposerFile {
+  public Guid Id;
+  public string Name = "";
+  public long Size;
+  /// A picture: shown as one in the composer's file list.
+  public bool Picture;
+}

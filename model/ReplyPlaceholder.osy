@@ -1,0 +1,115 @@
+namespace Osysharp.ReplyComposer;
+
+/// One placeholder a saved reply may use — `{{customer.first_name}}` — and how it fills itself from the record.
+///
+/// `class CustomerFirstName : ReplyPlaceholder { public override string Fill(Guid item) => … }`, listed by the
+/// target as `new CustomerFirstName { Key = "customer.first_name", Label = "Customer's first name", Fallback = "there" }`.
+public class ReplyPlaceholder {
+  /// What a reply writes between `{{` and `}}`: lower case, digits, `.` and `_`.
+  public string Key = "";
+  /// What the writer sees in the "Insert a placeholder" menu.
+  public string Label = "";
+  /// What the reply says when the record has no value ("there", for "Hi there"). "": nothing stands in — the
+  /// placeholder stays in the text, marked, and the reply cannot be sent until the writer replaces it.
+  public string Fallback = "";
+  /// The value for record `item`, read as the writer. "" for none.
+  public virtual string Fill(Guid item) { return ""; }
+
+  /// A placeholder as the writer's menus show it.
+  public class Info {
+    public string Key = "";
+    public string Label = "";
+    public string Fallback = "";
+  }
+
+  /// A reply's text with its placeholders filled.
+  public class FilledText {
+    public string Text = "";
+    /// The placeholders the record could not fill and that have no stand-in — left in the text.
+    public List<Info> Unfilled = [];
+  }
+
+  // ── placeholders ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// The placeholders a reply for `kind` may use.
+  /// A door: the kit's own pages call it from the browser.
+  [Server] [Authorize(ComposesReplies)]
+  public static List<Info> ForKind(string kind) {
+    List<Info> all = [];
+    foreach (var p in ComposerTarget.ForKind(kind).Placeholders()) {
+      all.Add(new Info { Key = p.Key, Label = p.Label, Fallback = p.Fallback });
+    }
+    return all;
+  }
+
+  /// The keys written in `text`, in order, each once — every `{{…}}` with its spaces trimmed.
+  internal static List<string> KeysIn(string text) {
+    List<string> keys = [];
+    var at = text.IndexOf("{{");
+    while (at >= 0) {
+      var close = text.IndexOf("}}", at + 2);
+      if (close < 0) { break; }
+      var key = text.Substring(at + 2, close - at - 2).Trim();
+      if (!keys.Contains(key)) { keys.Add(key); }
+      at = text.IndexOf("{{", close + 2);
+    }
+    return keys;
+  }
+
+  /// What is wrong with the placeholders in `text`, as one sentence — "" when nothing is. An opening `{{` with no closing
+  /// `}}`, or a key the app did not declare (naming every key it did).
+  internal static string ProblemIn(string kind, string text) {
+    var declared = ComposerTarget.ForKind(kind).Placeholders();
+    var opened = text.IndexOf("{{");
+    while (opened >= 0) {
+      var close = text.IndexOf("}}", opened + 2);
+      var next = text.IndexOf("{{", opened + 2);
+      if (close < 0 || (next >= 0 && next < close)) {
+        return "A placeholder opens with {{ and is never closed with }} — finish it, or take the {{ out.";
+      }
+      opened = text.IndexOf("{{", close + 2);
+    }
+    List<string> unknown = [];
+    foreach (var key in KeysIn(text)) {
+      if (!declared.Any(p => p.Key == key)) { unknown.Add("{{" + key + "}}"); }
+    }
+    if (unknown.Count == 0) { return ""; }
+    var known = declared.Count == 0 ? "This desk declares no placeholders."
+      : "The placeholders are: " + string.Join(", ", declared.Select(p => "{{" + p.Key + "}} (" + p.Label + ")")) + ".";
+    return (unknown.Count == 1 ? unknown[0] + " is not a placeholder." : string.Join(", ", unknown) + " are not placeholders.")
+      + " " + known;
+  }
+
+  /// `text` with every declared placeholder filled from record `item`, as the writer — or its stand-in; one with
+  /// neither stays as written, and is listed in `Unfilled`. A `{{…}}` that names no declared key is left alone: a reply
+  /// may be ABOUT templates (a developer's Handlebars), and only the app's own keys are the kit's to fill.
+  public static FilledText Fill(string kind, string text, Guid item) {
+    var result = new FilledText { Text = text };
+    var declared = ComposerTarget.ForKind(kind).Placeholders();
+    foreach (var key in KeysIn(text)) {
+      var p = declared.FirstOrDefault(x => x.Key == key);
+      if (p == null) { continue; }
+      var value = p.Fill(item).Trim();
+      if (value == "") { value = p.Fallback; }
+      if (value == "") { result.Unfilled.Add(new Info { Key = p.Key, Label = p.Label }); continue; }
+      result.Text = ReplaceKey(result.Text, key, value);
+    }
+    return result;
+  }
+
+  /// Every `{{ key }}` (any inner spacing) in `text` replaced by `value`.
+  internal static string ReplaceKey(string text, string key, string value) {
+    var result = "";
+    var rest = text;
+    var at = rest.IndexOf("{{");
+    while (at >= 0) {
+      var close = rest.IndexOf("}}", at + 2);
+      if (close < 0) { break; }
+      var inner = rest.Substring(at + 2, close - at - 2).Trim();
+      result = result + rest.Substring(0, at) + (inner == key ? value : rest.Substring(at, close + 2 - at));
+      rest = rest.Substring(close + 2);
+      at = rest.IndexOf("{{");
+    }
+    return result + rest;
+  }
+}

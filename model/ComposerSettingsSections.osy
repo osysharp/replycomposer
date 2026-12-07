@@ -1,0 +1,25 @@
+namespace Osysharp.ReplyComposer;
+
+using Osysharp.Ui;
+
+// THE SETTINGS PAGES' CONTENT — saved replies and macros, for an app to put on pages of its own (each is a
+// `SettingsPage`, so it sits in the app's settings area like any other section). Everyone who composes keeps their own
+// here; who keeps the TEAM's is the app's `ManagesSavedReplies`.
+//
+// ⚑ A REPLY IS SAVED WHEN ITS PLACEHOLDERS ARE RIGHT. "Insert a placeholder" puts a declared key where the cursor is;
+//   one typed by hand that nobody declared is refused when Save is pressed, naming every key there is — so a reply
+//   that would send "{{customer.frist_name}}" to a customer never exists.
+
+/// The Composer's part of the app's settings area: "Saved replies" and "Macros", for everyone who
+/// writes with a composer — each keeps their own there, and whoever keeps the team's sees those too. Discovered, never
+/// wired. An app takes a page over by declaring a component of the same name (`ComposerRepliesSettings`).
+public class ComposerSettingsSections : ISettingsProvider {
+  public SettingsLink[] Sections() {
+    return [
+      new SettingsLink { Label = "Saved replies", To = "/settings/replies", Group = "Replies", Icon = Icons.Message, Order = 40,
+                         Shown = ComposesReplies, Hint = "Replies written once and sent often, with placeholders filled from the record." },
+      new SettingsLink { Label = "Macros", To = "/settings/macros", Group = "Replies", Icon = Icons.Bolt, Order = 41,
+                         Shown = ComposesReplies, Hint = "A reply and the things that go with it, applied in one move." },
+    ];
+  }
+}

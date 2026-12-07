@@ -1,0 +1,5 @@
+namespace Osysharp.ReplyComposer;
+
+/// Who writes the TEAM's saved replies and macros — everyone who composes may keep their own.
+/// `policy ManagesSavedReplies => IsAdmin;`
+policy ManagesSavedReplies;

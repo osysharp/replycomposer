@@ -1,0 +1,171 @@
+namespace Osysharp.ReplyComposer;
+
+using Osysharp.Identity;
+
+// DRAFTS — what a writer has written on a record and not sent: saved as they write, per record and per author, with
+// the files they added and the macro steps they staged, so a reload, a crash or another ticket in between loses
+// nothing. Sending deletes it; "Discard" deletes it.
+//
+// ⚑ A PREPARED DRAFT (no author) is one somebody else wrote for whoever answers the record next — an assistant, a
+//   colleague handing over. The composer OFFERS it ("Prepared by …"); taking it copies it into the writer's own draft,
+//   and nothing about it is ever sent until a person sends it. `ComposerDraft.PrepareDraft` is the one way to write one.
+
+/// A reply or note being written on a record — the writer's own, or prepared for whoever writes next.
+[Unique(Item, Author, "There is already a draft for you on this record.")]
+public entity ComposerDraft {
+  [MaxLength(40)] string Kind = "";
+  /// The record it is written on.
+  Guid Item;
+  /// Whose draft. None: PREPARED for whoever writes next (`PreparedBy` says by whom).
+  Principal? Author;
+  [MaxLength(80)] string PreparedBy = "";
+  /// Up to `ComposerTarget.DraftKeeps` characters — more than a reply may be, so a long draft is kept whole and the send says how long.
+  [Classification(Personal.Content), MaxLength(50000)] string Text = "";
+  bool Note = false;
+  DateTime SavedAt;
+  security {
+    // SECURITY-INVARIANT(composer-draft-is-its-authors): a writer's draft is read and written by that writer alone,
+    // whatever else the app grants on the record. Guarded by tests/drafts.test.osy
+    // (a_writers_draft_is_theirs_alone).
+    allow read, create, delete when ComposesReplies where Author == user || Author == null;
+    allow update when ComposesReplies where Author == user;
+  }
+
+  /// Save the writer's draft on record `item` — or delete it, when there is nothing in it. Answers when it was saved
+  /// (null: there is no draft now).
+  [SuppressWarning("cost-unbounded-read")]   // one draft's files and steps
+  public static DateTime? Save(string kind, Guid item, string text, bool note, List<ComposerFile> files, List<StagedStep> steps) {
+    var me = Session.CurrentUser!;
+    var draft = ComposerDraft.FirstOrDefault(d => d.Item == item && d.Author == me);
+    if (text.Trim() == "" && files.Count == 0 && steps.Count == 0) {
+      if (draft != null) { draft.Forget(); UnitOfWork.Commit(); }
+      return null;
+    }
+    if (draft == null) { draft = new ComposerDraft { Kind = kind, Item = item, Author = me }; }
+    else {
+      foreach (var f in ComposerDraftFile.Where(x => x.Draft.Id == draft.Id).ToList()) { f.Delete(); }
+      foreach (var s in ComposerDraftStep.Where(x => x.Draft.Id == draft.Id).ToList()) { s.Delete(); }
+    }
+    // A draft longer than a reply may be is still KEPT, so nothing typed is lost; the send says how long it is. Past
+    // what a draft holds at all, saving says so rather than cutting it.
+    if (text.Length > ComposerTarget.DraftKeeps) {
+      throw new ValidationException($"This draft is {text.Length} characters — more than can be kept ({ComposerTarget.DraftKeeps}). Shorten it.");
+    }
+    draft.Text = text;
+    draft.Note = note;
+    draft.SavedAt = DateTime.UtcNow;
+    foreach (var f in files) {
+      new ComposerDraftFile { Draft = draft, File = f.Id, Name = f.Name, Size = f.Size, Picture = f.Picture };
+    }
+    var position = 0;
+    foreach (var s in steps) {
+      new ComposerDraftStep { Draft = draft, Position = position, Action = s.Action, Parameter = s.Parameter, Choice = s.Choice, Values = s.Values, Label = s.Label };
+      position = position + 1;
+    }
+    UnitOfWork.Commit();
+    return draft.SavedAt;
+  }
+
+  /// Throw the writer's draft on record `item` away.
+  /// A door: the kit's own pages call it from the browser.
+  [Server] [Authorize(ComposesReplies)]
+  public static void Discard(string kind, Guid item) {
+    var me = Session.CurrentUser!;
+    var draft = ComposerDraft.FirstOrDefault(d => d.Item == item && d.Author == me);
+    if (draft == null) { return; }
+    draft.Forget();
+    UnitOfWork.Commit();
+  }
+
+  [SuppressWarning("cost-unbounded-read")]   // one draft's files and steps
+  internal void Forget() {
+    foreach (var f in ComposerDraftFile.Where(x => x.Draft.Id == this.Id).ToList()) { f.Delete(); }
+    foreach (var s in ComposerDraftStep.Where(x => x.Draft.Id == this.Id).ToList()) { s.Delete(); }
+    this.Delete();
+  }
+
+  /// Prepare a draft on record `item` for whoever writes next — `by` names who prepared it ("Harbour assistant",
+  /// "Rahul Kapoor"). Replaces an earlier prepared draft on the record. It is OFFERED in the composer and never sent by
+  /// itself. The seam an assistant writes its suggestions through.
+  [SuppressWarning("cost-unbounded-read")]   // the prepared drafts on one record — one, as each replaces the last
+  public static Guid PrepareDraft(string kind, Guid item, string text, string by, bool note = false) {
+    ComposerTarget.ForKind(kind);
+    if (text.Trim() == "") { throw new ValidationException("A prepared draft needs words."); }
+    if (by.Trim() == "") { throw new ValidationException("Say who prepared it — the writer is told."); }
+    foreach (var old in ComposerDraft.Where(d => d.Item == item && d.Author == null).ToList()) { old.Forget(); }
+    if (text.Length > ComposerTarget.DraftKeeps) { throw new ValidationException($"A prepared draft may be at most {ComposerTarget.DraftKeeps} characters."); }
+    var draft = new ComposerDraft { Kind = kind, Item = item, PreparedBy = by.Trim(), Note = note, SavedAt = DateTime.UtcNow,
+                                    Text = text };
+    UnitOfWork.Commit();
+    return draft.Id;
+  }
+
+  /// Take prepared draft `preparedId` as the writer's own: it is removed from offer, and answers its text.
+  public static PreparedOffer TakePreparedDraft(Guid preparedId) {
+    var p = ComposerDraft.FirstOrDefault(d => d.Id == preparedId && d.Author == null);
+    if (p == null) { throw new ValidationException("That prepared draft is gone — somebody else took it."); }
+    var offer = new PreparedOffer { Id = p.Id, By = p.PreparedBy, Text = p.Text, Note = p.Note, At = p.SavedAt };
+    p.Forget();
+    UnitOfWork.Commit();
+    return offer;
+  }
+
+  /// The declared placeholders still in `text` (nothing filled them), by label — what refuses a send.
+  internal static List<ReplyPlaceholder.Info> LeftIn(string kind, string text) {
+    List<ReplyPlaceholder.Info> left = [];
+    var keys = ReplyPlaceholder.KeysIn(text);
+    foreach (var p in ComposerTarget.ForKind(kind).Placeholders()) {
+      if (keys.Contains(p.Key)) { left.Add(new ReplyPlaceholder.Info { Key = p.Key, Label = p.Label }); }
+    }
+    return left;
+  }
+
+  /// Send what the writer wrote on record `item`. `signed`: put their signature under it (a reply only). `after`: a
+  /// "send and set…" choice, "" for none. `steps`: staged macro steps, run after the send. With no words and no files,
+  /// only the steps run ("Apply").
+  public static ComposerSent Send(string kind, Guid item, string text, bool note, List<Guid> files, string after,
+                                       long seen, bool signed, List<StagedStep> steps) {
+    var target = ComposerTarget.ForKind(kind);
+    var setup = App.Setting<ComposerSetup>();
+    var words = text.Trim();
+    var sent = new ComposerSent();
+    if (words == "" && files.Count == 0) {
+      if (steps.Count == 0) { throw new ValidationException(note ? "Write the note first." : "Write the reply first."); }
+      sent.Said = string.Join(" ", Macro.RunSteps(kind, item, steps));
+      DiscardAfterSend(item);
+      return sent;
+    }
+    if (words.Length > setup.MaxLength) {
+      throw new ValidationException($"This {(note ? "note" : "reply")} is {words.Length} characters, and one may be at most "
+        + $"{setup.MaxLength}. Shorten it, or send it in two.");
+    }
+    var left = LeftIn(kind, words);
+    if (left.Count > 0) {
+      throw new ValidationException("Replace " + string.Join(", ", left.Select(p => "{{" + p.Key + "}} (" + p.Label + ")"))
+        + " before sending — there is nothing on record to put there.");
+    }
+    // Who a note names — found in its words, every one of them allowed here, or the note is refused naming why.
+    var mentions = note ? ComposerTarget.MentionsIn(target, item, words) : [];
+    var signature = ComposerTarget.SignatureLines(target.Signature());
+    var body = !note && signed && signature != "" ? words + "\n\n" + signature : words;
+    var said = target.Send(new ComposerTarget.OutgoingReply { Item = item, Text = body, Note = note, Files = files, After = after, Seen = seen,
+                                              Mentions = mentions });
+    sent.Said = said != "" ? said : (note ? "Note added." : "Sent.");
+    // The message is out. A step refused now does not unsend it — it is said, so the writer does it by hand.
+    try {
+      var done = Macro.RunSteps(kind, item, steps);
+      if (done.Count > 0) { sent.Said = sent.Said + " " + string.Join(" ", done); }
+    } catch (ValidationException ex) {
+      sent.StepProblem = ex.Message;
+    }
+    DiscardAfterSend(item);
+    return sent;
+  }
+
+  internal static void DiscardAfterSend(Guid item) {
+    var me = Session.CurrentUser!;
+    var draft = ComposerDraft.FirstOrDefault(d => d.Item == item && d.Author == me);
+    if (draft != null) { draft.Forget(); }
+    UnitOfWork.Commit();
+  }
+}

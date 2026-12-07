@@ -1,0 +1,42 @@
+namespace Osysharp.ReplyComposer;
+
+/// The macros for `kind`, searchable. Each row says what it does — its reply and its steps — before it is applied.
+[Composable]
+internal component MacroPicker(string kind, Action<Guid> onPick, Action onClose, string manageAt = "") {
+  live var macros = Macro.Where(m => m.Kind == kind).OrderBy(m => m.Category).ThenBy(m => m.Title).Take(500).ToList();
+  live var steps = MacroStep.Where(s => s.Macro.Kind == kind).OrderBy(s => s.Position).ToList();
+  string query = "";
+
+  action TakeFirst() {
+    var first = macros.FirstOrDefault(m => SavedReply.Matches(query, m.Title, m.Category, m.Body));
+    if (first != null) { onPick(first.Id); }
+  }
+
+  string Does(Macro m) {
+    var mine = steps.Where(s => s.Macro.Id == m.Id).Select(s => s.Label).ToList();
+    var words = m.Body.Trim() == "" ? "" : (m.AsNote ? "Writes a note" : "Writes a reply");
+    if (mine.Count == 0) { return words; }
+    return (words != "" ? words + " · " : "") + string.Join(" · ", mine);
+  }
+
+  render {
+    ComposerPopover("Macros") {
+      Input(value: query, label: "Search macros", placeholder: "Search macros…", autoFocus: true, onEnter: TakeFirst,
+            onEscape: onClose, w: "100%", h: Length.ControlSm, px: 2, rounded: Radius.Md, borderW: 1, border: Colors.Border,
+            bg: Colors.Bg, fontSize: FontSize.Label);
+      Stack(gap: 0, maxH: "320px", overflowY: Overflow.Auto, mt: 1, role: (macros.Count == 0) ? UiRole.Group : UiRole.List, label: "Macros list") {
+        if (macros.Count == 0) {
+          PickerEmpty("No macros yet",
+                      manageAt != "" ? "A macro writes a reply and sets things in one move — make one in Settings › Macros." : "",
+                      manageAt);
+        } else if (!macros.Any(m => SavedReply.Matches(query, m.Title, m.Category, m.Body))) {
+          PickerEmpty("Nothing matches “" + query + "”", "Search by title, category or words.", "");
+        }
+        foreach (var m in macros.Where(m => SavedReply.Matches(query, m.Title, m.Category, m.Body))) {
+          PickerRow(m.Title, (m.Category != "" ? m.Category + " · " : "") + (m.Owner == null ? "the team's" : "yours"),
+                    Does(m), () => onPick(m.Id));
+        }
+      }
+    }
+  }
+}

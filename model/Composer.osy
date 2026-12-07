@@ -10,27 +10,12 @@ namespace Osysharp.ReplyComposer;
 using Osysharp.Ui;
 using Osysharp.Storage;
 
-/// The keys a composer binds — each "" for none. The app decides; the `?` sheet lists whatever is bound.
-public class ComposerKeys {
-  /// Write a reply (and put the cursor in the box).
-  public string Reply = "";
-  /// Write an internal note.
-  public string Note = "";
-  /// Open the macros.
-  public string Macro = "";
-  /// Open the saved replies.
-  public string SavedReply = "";
-  public string Send = "Mod+Enter";
-  public string Bold = "Mod+B";
-  public string Italic = "Mod+I";
-}
-
 /// Write on record `item`: a reply (or, with `notes`, an internal note), formatted in markdown, from a saved reply or a
 /// macro, signed, with files — saved as a draft as it is written, and sent through the app's `ComposerTarget`.
 /// `audience` says who reads a reply ("To Hanna Lindqvist · email"); `replyLabel` names the box ("Reply to Hanna"). `seen` is what the page shows of the record right
 /// now (a timeline's last place, a version) — the composer remembers it as the writer starts, and hands it to `Send`,
 /// so an app can refuse a reply over something that arrived meanwhile. `manageAt` is where saved replies are kept, for
-/// the empty picker to point to. `opened`: what the page already asked for this record (`OpenComposer(kind, item)`, as
+/// the empty picker to point to. `opened`: what the page already asked for this record (`ComposerTarget.Open(kind, item)`, as
 /// part of one call for everything it opens with) — then the composer asks nothing of its own as it opens. Hand it
 /// once it has `Loaded`; one that has not is asked for again.
 [Composable]
@@ -38,7 +23,7 @@ public component Composer(Guid item, string kind = "", string audience = "", boo
                           ComposerKeys? keymap = null, string manageAt = "", string replyLabel = "Reply",
                           string placeholder = "Write your reply…",
                           string notePlaceholder = "A note for the team. The customer never sees it.",
-                          ComposerOpening? opened = null) {
+                          ComposerTarget.Opening? opened = null) {
   string text = "";
   int from = 0;
   int until = 0;
@@ -54,14 +39,14 @@ public component Composer(Guid item, string kind = "", string audience = "", boo
   string lastSaved = "";
   string announced = "viewing";
   long started = -1;
-  List<PlaceholderInfo> unfilled = [];
+  List<ReplyPlaceholder.Info> unfilled = [];
   List<ComposerFile> files = [];
   List<StagedStep> steps = [];
-  ComposerOpening opening = new ComposerOpening();
+  ComposerTarget.Opening opening = new ComposerTarget.Opening();
   // What "Discard" threw away, until the writer types again — so Undo can put it back.
-  ComposerOpening? discarded = null;
+  ComposerTarget.Opening? discarded = null;
   // Who a note may name (`@`) — fetched the first time the writer types one, once.
-  List<MentionChoice> people = [];
+  List<ComposerTarget.MentionChoice> people = [];
   bool peopleAsked = false;
 
   live var bound = keymap ?? new ComposerKeys();
@@ -74,7 +59,7 @@ public component Composer(Guid item, string kind = "", string audience = "", boo
 
   on mount {
     try {
-      opening = opened != null && opened.Loaded ? opened : OpenComposer(kind, item);
+      opening = opened != null && opened.Loaded ? opened : ComposerTarget.Open(kind, item);
       text = opening.Text;
       note = notes && opening.Note;
       files = opening.Files;
@@ -92,7 +77,7 @@ public component Composer(Guid item, string kind = "", string audience = "", boo
     if (ready && !sending && Snapshot() != lastSaved) {
       var now = Snapshot();
       try {
-        SaveDraft(kind, item, text, note, files, steps);
+        ComposerDraft.Save(kind, item, text, note, files, steps);
         lastSaved = now;
       } catch (Exception ex) { problem = ex.Message; }
     }
@@ -113,19 +98,19 @@ public component Composer(Guid item, string kind = "", string audience = "", boo
   }
   action AskPeople() {
     peopleAsked = true;
-    try { people = ComposerMentionable(kind, item); } catch (Exception ex) { people = []; }
+    try { people = ComposerTarget.Mentionables(kind, item); } catch (Exception ex) { people = []; }
   }
   /// The writer picked somebody to name.
-  action Mention(MentionChoice who) {
-    var typing = MentionAt(text, from);
+  action Mention(ComposerTarget.MentionChoice who) {
+    var typing = TextEdit.MentionAt(text, from);
     if (!typing.Active) { return; }
-    Edited(PickMention(text, from, typing, who.Name));
+    Edited(TextEdit.PickMention(text, from, typing, who.Name));
   }
   action Announce() {
     var doing = text.Trim() == "" ? "viewing" : (note ? "writing a note" : "replying");
     if (doing != announced) {
       announced = doing;
-      try { ComposerWriting(kind, item, doing); } catch (Exception ex) { }
+      try { ComposerTarget.NoteWriting(kind, item, doing); } catch (Exception ex) { }
     }
   }
   action Edited(TextEdit e) {
@@ -142,13 +127,13 @@ public component Composer(Guid item, string kind = "", string audience = "", boo
   action Note() { if (notes) { note = true; preview = false; focus = true; Announce(); } }
 
   // ── formatting ────────────────────────────────────────────────────────────────────────────────────────────────
-  action Bold() { Edited(Wrap(text, from, until, "**", "bold")); }
-  action Italic() { Edited(Wrap(text, from, until, "_", "italic")); }
-  action Code() { Edited(Wrap(text, from, until, "`", "code")); }
-  action LinkIt() { Edited(Linked(text, from, until)); }
-  action Bullets() { Edited(Lines(text, from, until, "- ")); }
-  action Numbers() { Edited(Lines(text, from, until, "1. ")); }
-  action Quote() { Edited(Lines(text, from, until, "> ")); }
+  action Bold() { Edited(TextEdit.Wrap(text, from, until, "**", "bold")); }
+  action Italic() { Edited(TextEdit.Wrap(text, from, until, "_", "italic")); }
+  action Code() { Edited(TextEdit.Wrap(text, from, until, "`", "code")); }
+  action LinkIt() { Edited(TextEdit.Linked(text, from, until)); }
+  action Bullets() { Edited(TextEdit.Lines(text, from, until, "- ")); }
+  action Numbers() { Edited(TextEdit.Lines(text, from, until, "1. ")); }
+  action Quote() { Edited(TextEdit.Lines(text, from, until, "> ")); }
   action TogglePreview() { preview = !preview; }
 
   // ── saved replies and macros ──────────────────────────────────────────────────────────────────────────────────
@@ -161,8 +146,8 @@ public component Composer(Guid item, string kind = "", string audience = "", boo
     menu = "";
     problem = "";
     try {
-      var filled = InsertSavedReply(id, item);
-      Edited(Insert(text, from, until, filled.Text));
+      var filled = SavedReply.Use(id, item);
+      Edited(TextEdit.Insert(text, from, until, filled.Text));
       unfilled = filled.Unfilled;
     } catch (Exception ex) { problem = ex.Message; }
   }
@@ -171,8 +156,8 @@ public component Composer(Guid item, string kind = "", string audience = "", boo
     menu = "";
     problem = "";
     try {
-      var m = ApplyMacro(id, item);
-      if (m.Text.Trim() != "") { Edited(Insert(text, from, until, m.Text)); }
+      var m = Macro.Apply(id, item);
+      if (m.Text.Trim() != "") { Edited(TextEdit.Insert(text, from, until, m.Text)); }
       if (notes && m.Note) { note = true; }
       var next = steps.ToList();
       foreach (var s in m.Steps) { next.Add(s); }
@@ -196,9 +181,9 @@ public component Composer(Guid item, string kind = "", string audience = "", boo
   action UsePrepared(Guid id) {
     problem = "";
     try {
-      var offer = TakePreparedDraft(id);
+      var offer = ComposerDraft.TakePreparedDraft(id);
       if (notes && offer.Note) { note = true; }
-      Edited(Insert(text, from, until, offer.Text));
+      Edited(TextEdit.Insert(text, from, until, offer.Text));
     } catch (Exception ex) { problem = ex.Message; }
   }
 
@@ -206,7 +191,7 @@ public component Composer(Guid item, string kind = "", string audience = "", boo
   action Took(UploadedFile upload) {
     problem = "";
     try {
-      var kept = KeepComposerFile(kind, upload);
+      var kept = ComposerTarget.KeepFile(kind, upload);
       var next = files.ToList();
       next.Add(kept);
       files = next;
@@ -222,7 +207,7 @@ public component Composer(Guid item, string kind = "", string audience = "", boo
     notice = "";
     sending = true;
     try {
-      var sent = SendFromComposer(kind, item, text, note, files.Select(f => f.Id).ToList(), after, started, sign, steps);
+      var sent = ComposerDraft.Send(kind, item, text, note, files.Select(f => f.Id).ToList(), after, started, sign, steps);
       text = "";
       from = 0;
       until = 0;
@@ -246,8 +231,8 @@ public component Composer(Guid item, string kind = "", string audience = "", boo
   action Send() { SendAs(""); }
 
   action Discard() {
-    discarded = new ComposerOpening { Text = text, Note = note, Files = files, Steps = steps };
-    try { DiscardDraft(kind, item); } catch (Exception ex) { problem = ex.Message; return; }
+    discarded = new ComposerTarget.Opening { Text = text, Note = note, Files = files, Steps = steps };
+    try { ComposerDraft.Discard(kind, item); } catch (Exception ex) { problem = ex.Message; return; }
     text = "";
     files = [];
     steps = [];
@@ -342,7 +327,7 @@ public component Composer(Guid item, string kind = "", string audience = "", boo
                    w: "100%", px: 3, py: 2, borderW: 0, bg: Colors.Transparent, fontSize: FontSize.Body, lineHeight: 1.55,
                    resize: Resize.Vertical);
           // Typing `@` in a note offers the people it may name.
-          if (note && people.Count > 0) { MentionMenu(people, MentionAt(text, from), Mention); }
+          if (note && people.Count > 0) { MentionMenu(people, TextEdit.MentionAt(text, from), Mention); }
         }
       }
 
@@ -367,7 +352,7 @@ public component Composer(Guid item, string kind = "", string audience = "", boo
               Icon(f.Picture ? Icons.Image : Icons.Paperclip, size: 12, color: Colors.TextMuted);
               Text(f.Name, fontSize: FontSize.Caption, maxW: "16rem", whiteSpace: WhiteSpace.Nowrap, overflow: Overflow.Hidden,
                    textOverflow: TextOverflow.Ellipsis);
-              Text(SizeOf(f.Size), fontSize: FontSize.Caption, color: Colors.TextMuted, fontFamily: Font.Mono);
+              Text(ComposerTarget.SizeOf(f.Size), fontSize: FontSize.Caption, color: Colors.TextMuted, fontFamily: Font.Mono);
               IconButton("Remove " + f.Name, () => Untake(f.Id), size: Size.Sm, tone: Tone.Ghost) { Icon(Icons.Close, size: 10); }
             }
           }
@@ -420,53 +405,9 @@ public component Composer(Guid item, string kind = "", string audience = "", boo
   }
 }
 
-/// The people a note may name, matching what was typed after its `@` — floated over the box. Somebody who may not be
-/// named on this record is shown with why, and cannot be picked; a note that names them anyway is refused with the
-/// same words.
-[Composable]
-component MentionMenu(List<MentionChoice> people, MentionTyping typing, Action<MentionChoice> onPick) {
-  live var q = typing.Query.ToLower().Trim();
-  live var matches = people.Where(p => q == "" || p.Name.ToLower().Contains(q)).Take(6).ToList();
-  // A name written out whole, and a space after it: the mention is made, and the menu goes.
-  live var made = typing.Query.EndsWith(" ") && people.Any(p => p.Name.ToLower() == q);
-  render {
-    if (typing.Active && !made && matches.Count > 0) {
-      // Not a dialog: the writer is still typing in the box under it, and the keyboard stays there.
-      Stack(gap: 0, position: Position.Absolute, bottom: "100%", left: "0", mb: 2, z: ZIndex.Popover, p: 2,
-            w: "min(360px, calc(100vw - 32px))", bg: Colors.Elevated, color: Colors.OnSurface, rounded: Radius.Lg,
-            shadow: Shadow.Floating, transformOrigin: "bottom left", animation: KitMenuGrow, label: "Mention someone") {
-        Text("Mention someone — they are told, and the note is theirs to read", fontSize: FontSize.Caption,
-             color: Colors.TextMuted, px: 2, pb: 1);
-        Stack(gap: 0, role: UiRole.List, label: "People to mention") {
-          foreach (var p in matches) {
-            if (p.Refusal == "") {
-              PickerRow(p.Name, p.Hint, "", () => onPick(p));
-            } else {
-              // Somebody who may not be named here is a DISABLED row, not a warning: dimmed, not pressable, and said to be
-              // unavailable (a disabled control whose role is a list item carries `aria-disabled`) — with the reason
-              // under the name, in the row's own muted ink, so it reads as why the row is off rather than as an alert.
-              Pressable(disabled: true, role: UiRole.ListItem, label: p.Name, w: "100%", px: 2, py: 2,
-                        rounded: Radius.Md, textAlign: TextAlign.Left) {
-                Stack(gap: 0, minW: "0", w: "100%") {
-                  Row(gap: 2, align: Align.Baseline, minW: "0") {
-                    Text(p.Name, fontSize: FontSize.Label, fontWeight: FontWeight.Medium, color: Colors.TextMuted);
-                    Spacer();
-                    Text(p.Hint, fontSize: FontSize.Caption, color: Colors.TextMuted, whiteSpace: WhiteSpace.Nowrap);
-                  }
-                  Text(p.Refusal, fontSize: FontSize.Caption, color: Colors.TextMuted);
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
 /// One of the composer's two modes — a tab with its key.
 [Composable]
-component ComposerMode(string label, bool selected, Action onPress, string shortcut) {
+internal component ComposerMode(string label, bool selected, Action onPress, string shortcut) {
   render {
     Pressable(onClick: onPress, role: UiRole.Tab, selected: selected, label: label, shortcut: shortcut,
               px: 2, py: 1, rounded: Radius.Md, fontSize: FontSize.Label, transition: Motion.Fast,
@@ -482,7 +423,7 @@ component ComposerMode(string label, bool selected, Action onPress, string short
 
 /// A formatting key on the bar — a glyph set in the face of what it does, named for a screen reader and a test.
 [Composable]
-component FormatKey(string glyph, string label, Action onPress, string shortcut, bool strong, bool slanted) {
+internal component FormatKey(string glyph, string label, Action onPress, string shortcut, bool strong, bool slanted) {
   render {
     Pressable(onClick: onPress, label: label, shortcut: shortcut, w: "28px", h: "28px", rounded: Radius.Sm,
               color: Colors.TextSecondary, transition: Motion.Fast) {
@@ -495,7 +436,7 @@ component FormatKey(string glyph, string label, Action onPress, string shortcut,
 
 /// A formatting key drawn as an icon — the link.
 [Composable]
-component FormatIcon(string label, Action onPress, Icons icon) {
+internal component FormatIcon(string label, Action onPress, Icons icon) {
   render {
     Pressable(onClick: onPress, label: label, w: "28px", h: "28px", rounded: Radius.Sm, color: Colors.TextSecondary,
               transition: Motion.Fast) {
@@ -507,7 +448,7 @@ component FormatIcon(string label, Action onPress, Icons icon) {
 /// A labelled button on the bar — saved replies, macros, preview — with its key's chip. `labelled` is decided by the
 /// COMPOSER's width: a button measuring itself is never wide, and would lose its words on every screen.
 [Composable]
-component ComposerBarButton(string label, Icons icon, Action onPress, string shortcut, bool open, bool labelled) {
+internal component ComposerBarButton(string label, Icons icon, Action onPress, string shortcut, bool open, bool labelled) {
   render {
     Pressable(onClick: onPress, label: label, shortcut: shortcut, expanded: open, px: 2, h: "28px", rounded: Radius.Sm,
               color: open ? Colors.Primary : Colors.TextSecondary, bg: open ? Colors.Primary.Subtle : Colors.Transparent,

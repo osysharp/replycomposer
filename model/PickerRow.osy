@@ -1,0 +1,25 @@
+namespace Osysharp.ReplyComposer;
+
+using Osysharp.Ui;
+
+/// One reply or macro in a picker.
+[Composable]
+internal component PickerRow(string title, string meta, string words, Action onPress) {
+  render {
+    Pressable(onClick: onPress, label: title, role: UiRole.ListItem, w: "100%", px: 2, py: 2, rounded: Radius.Md,
+              textAlign: TextAlign.Left, transition: Motion.Fast) {
+      Stack(gap: 0, minW: "0", w: "100%") {
+        Row(gap: 2, align: Align.Baseline, minW: "0") {
+          Text(title, fontSize: FontSize.Label, fontWeight: FontWeight.Medium, whiteSpace: WhiteSpace.Nowrap,
+               overflow: Overflow.Hidden, textOverflow: TextOverflow.Ellipsis, minW: "0");
+          Spacer();
+          Text(meta, fontSize: FontSize.Caption, color: Colors.TextMuted, whiteSpace: WhiteSpace.Nowrap);
+        }
+        if (words != "") {
+          Text(words, fontSize: FontSize.Caption, color: Colors.TextSecondary, whiteSpace: WhiteSpace.Nowrap,
+               overflow: Overflow.Hidden, textOverflow: TextOverflow.Ellipsis, minW: "0");
+        }
+      }
+    }
+  }
+}

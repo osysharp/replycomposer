@@ -1,0 +1,94 @@
+namespace Osysharp.ReplyComposer;
+
+using Osysharp.Identity;
+
+// SAVED REPLIES AND THEIR PLACEHOLDERS — a reply written once and sent often, with `{{key}}` where the record's own
+// values go. A key is one the app DECLARED (`ComposerTarget.Placeholders`), so a reply naming anything else is refused
+// when it is saved; filling happens on the server, as the writer, when the reply is inserted.
+
+/// A reply the team writes once and sends often — the team's, or one writer's own.
+public entity SavedReply {
+  /// The kind of record it is for — matches the target's `Kind`. "" in an app with one composer.
+  [MaxLength(40)] string Kind = "";
+  [Required("Name the reply — it is what you search for."), MaxLength(80)] string Title;
+  [Required("Write the reply."), MaxLength(4000)] string Body;
+  [MaxLength(40)] string Category = "";
+  /// One writer's own; none: the team's.
+  Principal? Owner;
+  security {
+    allow read when ComposesReplies where Owner == null || Owner == user;
+    allow create, update, delete when ComposesReplies where Owner == user;
+    allow create, update, delete when ComposesReplies && ManagesSavedReplies;
+  }
+
+  /// The words a row shows of a reply: its first line that says something, short — without its markdown marks.
+  internal static string FirstWords(string body) {
+    foreach (var line in body.Replace("\r", "").Replace("**", "").Replace("`", "").Split("\n")) {
+      var t = line.Trim();
+      if (t != "" && !t.EndsWith(",")) { return t.Length > 90 ? t.Substring(0, 90) + "…" : t; }
+    }
+    var all = body.Replace("\n", " ").Trim();
+    return all.Length > 90 ? all.Substring(0, 90) + "…" : all;
+  }
+
+  /// `query` matches a reply or macro by its title, its category or its words — every word of the query, any order.
+  internal static bool Matches(string query, string title, string category, string body) {
+    var hay = (title + " " + category + " " + body).ToLower();
+    foreach (var w in query.ToLower().Split(" ")) {
+      if (w.Trim() != "" && !hay.Contains(w.Trim())) { return false; }
+    }
+    return true;
+  }
+
+  // ── using one ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// Saved reply `replyId`, filled from record `item` for the writer to insert. Counts as a use.
+  public static ReplyPlaceholder.FilledText Use(Guid replyId, Guid item) {
+    var r = SavedReply.FirstOrDefault(x => x.Id == replyId);
+    if (r == null) { throw new ValidationException("That saved reply is gone — somebody removed it."); }
+    var filled = ReplyPlaceholder.Fill(r.Kind, r.Body, item);
+    new ComposerUse { What = r.Id, Macro = false, By = Session.CurrentUser!, At = DateTime.UtcNow };
+    UnitOfWork.Commit();
+    return filled;
+  }
+
+  /// Whether the caller keeps the TEAM's replies and macros (the app's `ManagesSavedReplies`) — asked of the server,
+  /// which is where the answer is decided.
+  /// A door: the kit's own pages call it from the browser.
+  [Server] [Authorize(ComposesReplies)]
+  public static bool KeepsTeamReplies() { return ManagesSavedReplies; }
+
+  // ── keeping them ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// Save a reply — a new one when `id` is null. `shared`: the team's (who may write those is the app's
+  /// `ManagesSavedReplies`); otherwise the writer's own. Refused, by sentence, when its placeholders are not right.
+  public static Guid Save(Guid? id, string kind, string title, string body, string category, bool shared) {
+    if (title.Trim() == "") { throw new ValidationException("Name the reply — it is what you search for."); }
+    if (body.Trim() == "") { throw new ValidationException("Write the reply."); }
+    var problem = ReplyPlaceholder.ProblemIn(kind, body);
+    if (problem != "") { throw new ValidationException(problem); }
+    var me = Session.CurrentUser!;
+    SavedReply r;
+    if (id == null) { r = new SavedReply { Kind = kind, Title = title.Trim(), Body = body }; }
+    else {
+      var found = SavedReply.FirstOrDefault(x => x.Id == id);
+      if (found == null) { throw new ValidationException("That saved reply is gone — somebody removed it."); }
+      r = found!;
+    }
+    r.Title = title.Trim();
+    r.Body = body;
+    r.Category = category.Trim();
+    r.Owner = shared ? null : me;
+    UnitOfWork.Commit();
+    return r.Id;
+  }
+
+  /// A door: the kit's own pages call it from the browser.
+  [Server] [Authorize(ComposesReplies)]
+  public static void Withdraw(Guid id) {
+    var r = SavedReply.FirstOrDefault(x => x.Id == id);
+    if (r == null) { return; }
+    r.Delete();
+    UnitOfWork.Commit();
+  }
+}

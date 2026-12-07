@@ -1,0 +1,8 @@
+namespace Osysharp.ReplyComposer;
+
+/// One "send and set…" choice.
+public class ComposerAfter {
+  public string Key = "";
+  /// "Pending" — the menu says "Send and set Pending".
+  public string Label = "";
+}

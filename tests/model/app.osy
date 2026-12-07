@@ -66,7 +66,7 @@ app.Composer = new ComposerSetup { Targets = [new ComposerKitTests.RequestReplie
 public class RequestReplies : ComposerTarget {
   /// A macro's steps are the desk's own actions on a request.
   public override string Record { get { return typeof(Request).FullName; } }
-  public override string Send(ComposerSend s) {
+  public override string Send(ComposerTarget.OutgoingReply s) {
     var r = Request.Single(x => x.Id == s.Item);
     // A reply over one that arrived while the writer wrote is refused, naming it — what `seen` is for.
     if (!s.Note && s.Seen >= 0 && RequestReply.Count(x => x.Request == r && !x.Note) > s.Seen) {
@@ -94,12 +94,12 @@ public class RequestReplies : ComposerTarget {
     return me == null ? "" : me.Signature;
   }
   /// A note names the building's staff; a tenant may not be named — notes are for staff.
-  public override List<MentionChoice> Mentionable(Guid item) {
-    List<MentionChoice> people = [];
+  public override List<ComposerTarget.MentionChoice> Mentionable(Guid item) {
+    List<ComposerTarget.MentionChoice> people = [];
     foreach (var p in Person.OrderBy(x => x.DisplayName).ToList()) {
       // The desk's staff sign in with its own domain; tenants with theirs.
       var staff = p.Email.EndsWith("@desk.test");
-      people.Add(new MentionChoice { Key = p.Email, Name = p.DisplayName, Hint = staff ? "Staff" : "Tenant",
+      people.Add(new ComposerTarget.MentionChoice { Key = p.Email, Name = p.DisplayName, Hint = staff ? "Staff" : "Tenant",
                                      Refusal = staff ? "" : p.DisplayName + " is a tenant — a note is for staff only." });
     }
     return people;

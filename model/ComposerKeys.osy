@@ -1,0 +1,16 @@
+namespace Osysharp.ReplyComposer;
+
+/// The keys a composer binds — each "" for none. The app decides; the `?` sheet lists whatever is bound.
+public class ComposerKeys {
+  /// Write a reply (and put the cursor in the box).
+  public string Reply = "";
+  /// Write an internal note.
+  public string Note = "";
+  /// Open the macros.
+  public string Macro = "";
+  /// Open the saved replies.
+  public string SavedReply = "";
+  public string Send = "Mod+Enter";
+  public string Bold = "Mod+B";
+  public string Italic = "Mod+I";
+}

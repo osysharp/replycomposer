@@ -1,0 +1,7 @@
+namespace Osysharp.ReplyComposer;
+
+using Osysharp.Ui;
+
+/// The saved replies, as a settings page.
+[Route("/settings/replies")] [Layout(SettingsFrame)] [Authorize(ComposesReplies)] [Render(CSR)] [Title("Saved replies")]
+public component ComposerRepliesSettings() { render { SavedReplySettings(); } }

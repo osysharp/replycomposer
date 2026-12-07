@@ -1,0 +1,12 @@
+namespace Osysharp.ReplyComposer;
+
+/// A step waiting to run with the next send — on a draft, or as a macro is edited.
+public class StagedStep {
+  public string Action = "";
+  public string Parameter = "";
+  public string Choice = "";
+  /// A step set up in a form: every value it gives its action, as `[[parameter, value], …]` — "" for a menu step.
+  public string Values = "";
+  /// "Set status: Pending".
+  public string Label = "";
+}

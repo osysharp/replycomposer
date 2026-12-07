@@ -1,0 +1,249 @@
+namespace Osysharp.ReplyComposer;
+
+using Osysharp.Storage;
+
+/// What a composer does for one kind of record. Override `Send`; the rest are optional.
+///
+/// ⚑ EVERY METHOD RUNS ON THE SERVER, AS THE WRITER — what it reads and writes obeys the app's rules for them, so a
+///   placeholder fills only what the writer may read, and a macro step does only what the writer may do.
+public class ComposerTarget {
+  /// The kind of record, matching `Composer(kind:)`. "" for an app with one composer.
+  public string Kind = "";
+
+  /// Send it: the reply (or note) the writer wrote, on record `send.Item`. Answers a sentence for the writer, or ""
+  /// for "Sent." / "Note added.". Throw a `ValidationException` to refuse — its message is shown, and the draft is
+  /// kept. The kit has already filled the signature into `send.Text` (when the writer kept it) and checked that no
+  /// declared placeholder is left in it.
+  public virtual string Send(OutgoingReply send) {
+    throw new ValidationException("Nothing is set up to send this — the app names a target for it in app.Composer.");
+  }
+
+  /// The "send and set…" choices for `item` — sending AND moving the record on in one act ("Send and set Pending").
+  /// `OutgoingReply.After` carries the chosen `Key`. Empty: the composer offers only Send.
+  public virtual List<ComposerAfter> After(Guid item) { return []; }
+
+  /// The placeholders a saved reply or macro may use for this kind of record — each a class that fills itself.
+  public virtual List<ReplyPlaceholder> Placeholders() { return []; }
+
+  /// The record this composer writes on — `typeof(Ticket).FullName`. A macro's steps are the app's `[Action]`s whose
+  /// first parameter is one of these (the record the macro is applied to), with what each offers for the rest. ""
+  /// (the default): a macro only writes a reply.
+  public virtual string Record { get { return ""; } }
+
+  /// Whether a macro may run this action — every action on `Record` by default. Leave out what makes no sense
+  /// beside a reply (mailing the customer, say).
+  public virtual bool Offers(ActionInfo action) { return true; }
+
+  /// The writer's signature, put under every reply they send (never under a note). "" for none.
+  public virtual string Signature() { return ""; }
+
+  /// Keep a file the writer pasted, dropped or picked, as THEIRS until it is sent. The default stores it privately
+  /// and checks its size; an app whose sending checks more (what a file really is, from its bytes) overrides this to
+  /// check it now, while the writer can still do something about it.
+  public virtual ComposerFile Keep(UploadedFile upload) { return KeepPrivately(upload); }
+
+  /// The writer started or stopped writing on `item` — `doing` is "replying", "writing a note" or "viewing". For the
+  /// app to tell colleagues on the record (a presence seat). Never carries what was written.
+  public virtual void Writing(Guid item, string doing) { }
+
+  /// The people a NOTE on `item` may name — `@Ines Moreau` — offered as the writer types `@`, and found in the note
+  /// when it is sent (`OutgoingReply.Mentions`). One that may not be named here carries why (`MentionChoice.Refusal`):
+  /// it is offered greyed with the reason, and a note naming it is refused with it. Empty (the default): a note names
+  /// nobody. Only a note — a reply goes to the person on the other side, who has no use for a colleague's name.
+  public virtual List<MentionChoice> Mentionable(Guid item) { return []; }
+
+  /// The most a draft holds — its column's length.
+  public const int DraftKeeps = 50000;
+
+  /// Everything a composer opens with on a record.
+  public class Opening {
+    /// True once the server has answered — what `Composer(opened:)` checks before taking it.
+    public bool Loaded;
+    public string Text = "";
+    public bool Note;
+    public List<ComposerFile> Files = [];
+    public List<StagedStep> Steps = [];
+    /// When the writer's draft was last saved — null when there is none.
+    public DateTime? SavedAt;
+    /// A draft prepared by somebody else, waiting to be taken — null when there is none.
+    public PreparedOffer? Prepared;
+    public string Signature = "";
+    public List<ComposerAfter> After = [];
+  }
+
+  /// What a composer opens with on record `item`: the writer's draft (if any), a prepared draft on offer, the writer's
+  /// signature and the "send and set…" choices.
+  [SuppressWarning("cost-unbounded-read")]   // one draft's files and steps
+  public static Opening Open(string kind, Guid item) {
+    var target = ForKind(kind);
+    // Who is writing, by id — the request already knows it, where the writer's whole row would be a read of its own.
+    var me = Session.CurrentUser.Id;
+    var opening = new Opening { Loaded = true, Signature = target.Signature().Trim(), After = target.After(item) };
+    var mine = ComposerDraft.FirstOrDefault(d => d.Item == item && d.Author.Id == me);
+    if (mine != null) {
+      opening.Text = mine.Text;
+      opening.Note = mine.Note;
+      opening.SavedAt = mine.SavedAt;
+      opening.Files = ComposerDraftFile.Where(f => f.Draft.Id == mine.Id).ToList()
+        .Select(f => new ComposerFile { Id = f.File, Name = f.Name, Size = f.Size, Picture = f.Picture }).ToList();
+      opening.Steps = ComposerDraftStep.Where(s => s.Draft.Id == mine.Id).OrderBy(s => s.Position).ToList()
+        .Select(s => new StagedStep { Action = s.Action, Parameter = s.Parameter, Choice = s.Choice, Values = s.Values, Label = s.Label }).ToList();
+    }
+    var prepared = ComposerDraft.Where(d => d.Item == item && d.Author == null).OrderByDescending(d => d.SavedAt).FirstOrDefault();
+    if (prepared != null) {
+      opening.Prepared = new PreparedOffer { Id = prepared.Id, By = prepared.PreparedBy, Text = prepared.Text,
+                                             Note = prepared.Note, At = prepared.SavedAt };
+    }
+    return opening;
+  }
+
+  /// Does `text` name `name` — `@Ines Moreau`, in any case — as a whole name: not inside an address (`x@ines.se`), and
+  /// not the start of a longer one (`@Ines Moreau-Berg` names somebody else).
+  public static bool Names(string text, string name) {
+    if (name.Trim() == "") { return false; }
+    var lower = text.ToLower();
+    var wanted = "@" + name.Trim().ToLower();
+    var from = 0;
+    while (from <= lower.Length - wanted.Length) {
+      var i = lower.IndexOf(wanted, from);
+      if (i < 0) { return false; }
+      var startsWord = i == 0 || char.IsWhiteSpace(lower[i - 1]) || lower[i - 1] == '(';
+      var end = i + wanted.Length;
+      var endsWord = end == lower.Length || !(char.IsLetterOrDigit(lower[end]) || lower[end] == '-');
+      if (startsWord && endsWord) { return true; }
+      from = i + 1;
+    }
+    return false;
+  }
+
+  /// A signature as markdown that keeps its lines: "Ines Moreau\nHarbour support" would otherwise run together as one
+  /// paragraph, so each line ends in a hard break. Plain text (a mail) reads it unchanged.
+  internal static string SignatureLines(string signature) {
+    var lines = signature.Replace("\r", "").Trim().Split("\n").Select(l => l.TrimEnd()).ToList();
+    return string.Join("  \n", lines);
+  }
+
+  /// Keep a file the writer added on record kind `kind`, as theirs until it is sent (`ComposerTarget.Keep`).
+  public static ComposerFile KeepFile(string kind, UploadedFile upload) {
+    var kept = ForKind(kind).Keep(upload);
+    UnitOfWork.Commit();
+    return kept;
+  }
+
+  /// The people `words` names, by their keys, once each in the order written — the longest name first, so "@Ines Moreau"
+  /// is Ines Moreau and not Ines. Refused, with the app's reason, when it names somebody who may not be named on `item`.
+  internal static List<string> MentionsIn(ComposerTarget target, Guid item, string words) {
+    if (!words.Contains("@")) { return []; }
+    List<MentionChoice> named = [];
+    foreach (var choice in target.Mentionable(item).OrderByDescending(c => c.Name.Length).ToList()) {
+      if (!Names(words, choice.Name)) { continue; }
+      // A shorter name inside one already found ("Ines" in "@Ines Moreau") is that one, not a second.
+      if (named.Any(t => t.Name.ToLower().StartsWith(choice.Name.ToLower()))) { continue; }
+      if (choice.Refusal != "") { throw new ValidationException(choice.Refusal); }
+      named.Add(choice);
+    }
+    var lower = words.ToLower();
+    List<string> keys = [];
+    foreach (var c in named.OrderBy(c => lower.IndexOf("@" + c.Name.Trim().ToLower())).ToList()) {
+      if (!keys.Contains(c.Key)) { keys.Add(c.Key); }
+    }
+    return keys;
+  }
+
+  /// Who a note on record `item` (of kind `kind`) may name — offered as the writer types `@`.
+  [Authorize(ComposesReplies)]
+  public static List<MentionChoice> Mentionables(string kind, Guid item) {
+    return ForKind(kind).Mentionable(item);
+  }
+
+  /// Tell the app the writer started or stopped writing on `item` (`ComposerTarget.Writing`).
+  /// A door: the kit's own pages call it from the browser.
+  [Server] [Authorize(ComposesReplies)]
+  public static void NoteWriting(string kind, Guid item, string doing) {
+    ForKind(kind).Writing(item, doing);
+  }
+
+  /// Somebody a note may name, and — when they may not be named on this record — why.
+  public class MentionChoice {
+    /// What the app knows them by — handed back in `OutgoingReply.Mentions` ("their account's id").
+    public string Key = "";
+    /// Their name as it is written after the `@` — "Ines Moreau".
+    public string Name = "";
+    /// A word under the name — their role, their team. "" for none.
+    public string Hint = "";
+    /// Why they may not be named here — "Ines cannot open this ticket: it waits in Billing, which she is not in." — or ""
+    /// when they may.
+    public string Refusal = "";
+  }
+
+  /// What the writer sent.
+  public class OutgoingReply {
+    public Guid Item;
+    /// The words, with the signature already under them (a reply the writer signed). Markdown.
+    public string Text = "";
+    /// An internal note — the record's team reads it, the person on the other side never does.
+    public bool Note;
+    /// The files going with it — each the writer's own (`ComposerTarget.Keep`).
+    public List<Guid> Files = [];
+    /// The "send and set…" choice (`ComposerAfter.Key`) — "" for a plain send.
+    public string After = "";
+    /// What the writer had on screen when they started: the `seen` the page handed the composer (`Composer(seen:)`) at
+    /// that moment, -1 when it handed none. For refusing a send over something that arrived while they wrote.
+    public long Seen = -1;
+    /// The people a note names (`@Ines Moreau`) — their `MentionChoice.Key`s, once each, in the order written. Every one
+    /// may be named here: a note naming somebody who may not is refused before it reaches `Send`. Always empty for a reply.
+    public List<string> Mentions = [];
+  }
+
+  // ── the default file keeper ────────────────────────────────────────────────────────────────────────────────────────
+
+  /// Keep a private upload as the caller's own file, size-checked. What `ComposerTarget.Keep` does unless overridden. Only
+  /// the browser or the person that uploaded it may keep it — SECURITY-INVARIANT(a-private-upload-is-its-uploaders), guarded
+  /// by tests/drafts.test.osy (a_file_someone_else_uploaded_is_not_theirs_to_attach).
+  private static ComposerFile KeepPrivately(UploadedFile upload) {
+    if (!upload.Path.StartsWith("uploads/")) {
+      throw new ValidationException("Only a file just uploaded privately can be attached — upload it with `privately: true`.");
+    }
+    if (!File.IsOwnUpload(upload.Path)) {
+      throw new ValidationException("That file was uploaded somewhere else — in another browser, or before you signed out. Please upload it again.");
+    }
+    var bytes = File.ReadAllBytes(upload.Path);
+    var name = CleanFileName(upload.FileName);
+    var limit = App.Setting<ComposerSetup>().MaxFileBytes;
+    if (bytes.Length > limit) {
+      throw new ValidationException($"{name} is {SizeOf(bytes.Length)}, and a file may be at most {SizeOf(limit)}. "
+        + "Send a smaller one — a cropped screenshot, or the part of the log that matters.");
+    }
+    var type = upload.ContentType == "" ? "application/octet-stream" : upload.ContentType;
+    var file = File.Create(name, type, bytes);
+    File.Delete(upload.Path);
+    return new ComposerFile { Id = file.Id, Name = name, Size = bytes.Length, Picture = type.StartsWith("image/") };
+  }
+
+  /// "3.4 MB", "820 KB".
+  internal static string SizeOf(long bytes) {
+    if (bytes < 1024 * 1024) { return Convert.ToString((bytes + 1023) / 1024) + " KB"; }
+    return Math.Round((decimal)bytes / (1024m * 1024m), 1).ToString() + " MB";
+  }
+
+  /// A file name safe to keep and give back: no path, no control characters, at most 255 characters.
+  private static string CleanFileName(string name) {
+    var n = name.Replace("\\", "/");
+    var slash = n.LastIndexOf("/");
+    if (slash >= 0) { n = n.Substring(slash + 1); }
+    n = Regex.Replace(n, "[\\x00-\\x1F\\x7F\"<>|:*?]", "_").Trim();
+    if (n == "" || n == "." || n == "..") { n = "attachment"; }
+    return n.Length > 255 ? n.Substring(n.Length - 255) : n;
+  }
+
+  /// The target for `kind` — refused, naming the kinds there are, when the app set none up.
+  internal static ComposerTarget ForKind(string kind) {
+    var targets = App.Setting<ComposerSetup>().Targets;
+    foreach (var t in targets) { if (t.Kind == kind) { return t; } }
+    if (targets.Count == 0) {
+      throw new ValidationException("No composer is set up — name a target in app.Composer (`Targets = [new …]`).");
+    }
+    throw new ValidationException($"No composer is set up for '{kind}'. The kinds are: "
+      + string.Join(", ", targets.Select(t => t.Kind == "" ? "(the default)" : t.Kind)) + ".");
+  }
+}

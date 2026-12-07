@@ -1,0 +1,15 @@
+namespace Osysharp.ReplyComposer;
+
+using Osysharp.Ui;
+
+/// The surface a picker floats on — grown from the bar, above the box (the composer sits at the foot of its pane).
+[Composable]
+internal component ComposerPopover(string label) {
+  render {
+    Stack(gap: 0, position: Position.Absolute, bottom: "100%", left: "0", mb: 2, z: ZIndex.Popover, p: 2,
+          w: "min(440px, calc(100vw - 32px))", bg: Colors.Elevated, color: Colors.OnSurface, rounded: Radius.Lg,
+          shadow: Shadow.Floating, transformOrigin: "bottom left", animation: KitMenuGrow, role: UiRole.Dialog, label: label) {
+      Slot;
+    }
+  }
+}

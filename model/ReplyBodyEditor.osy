@@ -1,0 +1,31 @@
+namespace Osysharp.ReplyComposer;
+
+using Osysharp.Ui;
+
+/// The words of a saved reply or macro, with "Insert a placeholder" — which puts a declared key where the cursor is.
+[Composable]
+internal component ReplyBodyEditor(string label, Binding<string> body, Binding<int> from, Binding<int> until,
+                          List<ReplyPlaceholder.Info> placeholders, bool picking, Action onPick, Action<string> onPut) {
+  render {
+    Stack(gap: 1) {
+      Row(gap: 2, align: Align.End) {
+        Text(label, fontSize: FontSize.Label, fontWeight: FontWeight.Medium, color: Colors.TextSecondary);
+        Spacer();
+        if (placeholders.Count > 0) {
+          Box(position: Position.Relative) {
+            Button("Insert a placeholder", onPress: onPick, tone: Tone.Ghost, size: Size.Sm);
+            if (picking) {
+              Menu(from: MenuFrom.BelowEnd, label: "Placeholders") {
+                foreach (var p in placeholders) { MenuItem(p.Label + "  {{" + p.Key + "}}", () => onPut(p.Key)); }
+              }
+            }
+          }
+        }
+      }
+      TextArea(value: body, selectionStart: from, selectionEnd: until, rows: 8, label: label,
+               w: "100%", px: 3, py: 2, rounded: Radius.Md, borderW: 1, border: Colors.Border, bg: Colors.Bg,
+               fontSize: FontSize.Body, lineHeight: 1.55, resize: Resize.Vertical);
+      Text("Markdown: **bold**, _italic_, - lists, [words](https://…).", fontSize: FontSize.Caption, color: Colors.TextMuted);
+    }
+  }
+}
