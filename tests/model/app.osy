@@ -21,10 +21,10 @@ entity Person : Principal {
   /// Put under every reply they send.
   [MaxLength(300)] string Signature = "";
   security {
-    allow read when IsAuthenticated || IsAuthenticator;
-    allow create when IsAuthenticator;
+    allow read when IsAuthenticated || RoleGrant.IsAuthenticator;
+    allow create when RoleGrant.IsAuthenticator;
     allow update when IsAuthenticated where Id == user.Id;
-    deny read CodeHash when !IsAuthenticator;
+    deny read CodeHash when !RoleGrant.IsAuthenticator;
   }
 }
 
@@ -160,7 +160,7 @@ public List<ActionChoice> LabelChoices() {
 
 [AuthMethod]
 string SignInWithCode(string email, string code) {
-  var p = Person.FirstOrDefault(x => x.Email == NormalisedEmail(email));
+  var p = Person.FirstOrDefault(x => x.Email == AccountAddress.Normalised(email));
   if (p == null || !p.IsActive) { Security.VerifyPassword(code); return ""; }
   if (!Security.VerifyPassword(code, p.CodeHash)) { return ""; }
   return Security.IssueJwt(p.Id, p.Email);

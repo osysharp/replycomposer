@@ -4,7 +4,7 @@
 app ComposerKitTests {
   model "model/**/*.osy";
   tests "**/*.test.osy";
-  use Osysharp.Identity@0;
+  use Osysharp.Identity@1;
   use Osysharp.ReplyComposer@1;
   use Osysharp.Storage;
   use Osysharp.Ui;
